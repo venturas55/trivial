@@ -1,9 +1,9 @@
 import { CATEGORIES, CATEGORY_IDS } from '../questions/categories.js';
 
-/** Posiciones 0..35 forman el anillo; después hay 6 radios de 2 casillas y la central. */
+/** Posiciones 0..35 forman el anillo; después hay 6 radios de 5 casillas y la central. */
 export const RING_TILES = 36;
 export const SPOKE_COUNT = 6;
-export const SPOKE_LENGTH = 2;
+export const SPOKE_LENGTH = 5;
 export const CENTER_POSITION = RING_TILES;
 export const SPOKE_BASE = CENTER_POSITION + 1;
 export const SPOKE_END = SPOKE_BASE + SPOKE_COUNT * SPOKE_LENGTH;
@@ -56,16 +56,18 @@ export type MoveOption = {
 };
 
 export function spokePosition(spoke: number, distance: number): number {
-  return SPOKE_BASE + spoke * SPOKE_LENGTH + distance - 1;
+  // Preserve the first two saved positions of each spoke (37..48).
+  if (distance <= 2) return SPOKE_BASE + spoke * 2 + distance - 1;
+  return SPOKE_BASE + 2 * SPOKE_COUNT + (distance - 3) * SPOKE_COUNT + spoke;
 }
 
 function spokeFromPosition(position: number): { spoke: number; distance: number } | null {
   if (position < SPOKE_BASE || position >= SPOKE_END) return null;
   const offset = position - SPOKE_BASE;
-  return {
-    spoke: Math.floor(offset / SPOKE_LENGTH),
-    distance: (offset % SPOKE_LENGTH) + 1,
-  };
+  if (offset < 2 * SPOKE_COUNT) {
+    return { spoke: Math.floor(offset / 2), distance: offset % 2 + 1 };
+  }
+  return { spoke: offset % SPOKE_COUNT, distance: Math.floor(offset / SPOKE_COUNT) + 1 };
 }
 
 export function boardTileAt(position: number, categoryIds: string[] = [...CATEGORY_IDS]): BoardTile {
@@ -82,7 +84,7 @@ export function boardTileAt(position: number, categoryIds: string[] = [...CATEGO
   }
   const spoke = spokeFromPosition(position);
   if (spoke) {
-    const categoryIndex = spoke.spoke % categoryIds.length;
+    const categoryIndex = (spoke.spoke + spoke.distance - 1) % categoryIds.length;
     return {
       index: position,
       categoryIndex,

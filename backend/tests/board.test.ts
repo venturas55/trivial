@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CENTER_POSITION,
   RING_TILES,
+  SPOKE_ENTRY_POSITIONS,
   buildBoard,
   countBits,
   firstSetBit,
@@ -14,6 +15,20 @@ import {
 import { CATEGORY_IDS } from '../src/modules/questions/categories.js';
 
 describe('tablero circular', () => {
+  it('conecta los seis accesos con la central en seis pasos', () => {
+    const positions = new Set<number>();
+    SPOKE_ENTRY_POSITIONS.forEach((entry, spoke) => {
+      const path = reachableMoves(entry, 6).find((move) => move.position === CENTER_POSITION)!.path;
+      expect(path.slice(0, 2)).toEqual([37 + spoke * 2, 38 + spoke * 2]);
+      path.slice(0, 5).forEach((position, index) => {
+        positions.add(position);
+        expect(boardTileAt(position).categoryId).toBe(CATEGORY_IDS[(spoke + index) % CATEGORY_IDS.length]);
+        expect(reachableMoves(position, 1).map((move) => move.position)).toContain(index ? path[index - 1] : entry);
+      });
+    });
+    expect(positions.size).toBe(30);
+  });
+
   it('tiene 36 casillas en el anillo y conserva la posición central', () => {
     expect(RING_TILES).toBe(36);
     expect(CENTER_POSITION).toBe(36);

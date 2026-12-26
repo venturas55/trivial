@@ -435,7 +435,7 @@ export async function rollTurn(
 
   const categories = activeCategories(game);
   const allWedges = (1 << categories.length) - 1;
-  const isCenter = (player.wedgesMask & allWedges) === allWedges;
+  const isCenter = player.boardPosition === CENTER_POSITION && (player.wedgesMask & allWedges) === allWedges;
   const diceValue = crypto.randomInt(1, 7);
   const turnCount = await prisma.gameTurn.count({ where: { gameId: game.id } });
   const now = new Date();

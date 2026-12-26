@@ -2,12 +2,12 @@ import type { GameState, GamePlayerState } from '../api';
 
 const SIZE = 600;
 const CENTER = SIZE / 2;
-const OUTER_R = 278;
-const INNER_R = 210;
-const HUB_R = 76;
+const OUTER_R = 282;
+const INNER_R = 233;
+const HUB_R = 51;
 const TILES = 36;
 const SPOKE_BASE = 37;
-const SPOKE_LENGTH = 2;
+const SPOKE_LENGTH = 5;
 const CENTER_POSITION = 36;
 const SPOKE_ENTRIES = [0, 6, 12, 18, 24, 30];
 
@@ -16,40 +16,37 @@ function polar(radius: number, angleDeg: number): { x: number; y: number } {
   return { x: CENTER + radius * Math.cos(rad), y: CENTER + radius * Math.sin(rad) };
 }
 
-function tilePath(index: number): string {
-  const step = 360 / TILES;
-  const a0 = index * step + 0.6;
-  const a1 = (index + 1) * step - 0.6;
-  const p0 = polar(OUTER_R, a0);
-  const p1 = polar(OUTER_R, a1);
-  const p2 = polar(INNER_R, a1);
-  const p3 = polar(INNER_R, a0);
-  return [
-    `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)}`,
-    `A ${OUTER_R} ${OUTER_R} 0 0 1 ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`,
-    `L ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,
-    `A ${INNER_R} ${INNER_R} 0 0 0 ${p3.x.toFixed(1)} ${p3.y.toFixed(1)}`,
-    'Z',
-  ].join(' ');
+const STEP = 360 / TILES;
+const CELL = (INNER_R - HUB_R) / SPOKE_LENGTH;
+const SPOKES = SPOKE_ENTRIES.map((entry, spoke) => ({
+  angle: entry * STEP + 30,
+  positions: Array.from({ length: SPOKE_LENGTH }, (_, i) =>
+    SPOKE_BASE + (i < 2 ? spoke * 2 + i : i * SPOKE_ENTRIES.length + spoke)),
+}));
+
+function tilePath(index: number) {
+  const angle = index * STEP + 30;
+  const a = polar(OUTER_R, angle - STEP / 2);
+  const b = polar(OUTER_R, angle + STEP / 2);
+  const c = polar(INNER_R, angle + STEP / 2);
+  const d = polar(INNER_R, angle - STEP / 2);
+  return `M${a.x} ${a.y} A${OUTER_R} ${OUTER_R} 0 0 1 ${b.x} ${b.y}
+    L${c.x} ${c.y} A${INNER_R} ${INNER_R} 0 0 0 ${d.x} ${d.y}Z`;
 }
 
-function wedgePath(index: number): string {
-  const step = 360 / TILES;
-  const a0 = index * step + 1.4;
-  const a1 = (index + 1) * step - 1.4;
-  const r0 = INNER_R + 4;
-  const r1 = INNER_R + 30;
-  const p0 = polar(r0, a0);
-  const p1 = polar(r0, a1);
-  const p2 = polar(r1, a1);
-  const p3 = polar(r1, a0);
-  return [
-    `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)}`,
-    `A ${r0} ${r0} 0 0 1 ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`,
-    `L ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,
-    `A ${r1} ${r1} 0 0 0 ${p3.x.toFixed(1)} ${p3.y.toFixed(1)}`,
-    'Z',
-  ].join(' ');
+const ICONS: Record<string, string> = {
+  geography: 'M0 -10a10 10 0 1 0 .01 0M-10 0H10M0 -10Q-9 0 0 10Q9 0 0 -10M-8 -5H8M-8 5H8',
+  history: 'M-10 -4L0 -10L10 -4ZM-8 -1V6M-3 -1V6M3 -1V6M8 -1V6M-10 9H10',
+  arts_and_literature: 'M0 -6Q-5 -10 -10 -8V7Q-5 5 0 9Q5 5 10 7V-8Q5 -10 0 -6V9',
+  science: 'M-4 -10H4M-2 -10V-3L-9 8Q-9 10 -6 10H6Q9 10 9 8L2 -3V-10M-5 3H5',
+  sport_and_leisure: 'M-6 -9H6V-3Q6 4 0 5Q-6 4 -6 -3ZM-6 -7H-10Q-10 0 -5 0M6 -7H10Q10 0 5 0M0 5V9M-5 10H5',
+  entertainment: 'M-4 6V-7L9 -10V3M-4 6a3 2 -20 1 1 -6 2a3 2 -20 1 1 6 -2M9 3a3 2 -20 1 1 -6 2a3 2 -20 1 1 6 -2',
+};
+
+function Emblem({ id, position }: { id: string; position: number }) {
+  const { x, y } = tileCenter(position);
+  return <path transform={`translate(${x} ${y})`} d={ICONS[id]} stroke="#101c24" fill="none"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />;
 }
 
 function buildBoardTiles(categoryIds: string[]) {
@@ -67,15 +64,14 @@ function buildBoardTiles(categoryIds: string[]) {
 }
 
 function tileCenter(position: number) {
-  const step = 360 / TILES;
   if (position === CENTER_POSITION) return { x: CENTER, y: CENTER };
   if (position >= SPOKE_BASE) {
-    const offset = position - SPOKE_BASE;
-    const entry = SPOKE_ENTRIES[Math.floor(offset / SPOKE_LENGTH)];
-    const spacing = (INNER_R - HUB_R) / SPOKE_LENGTH;
-    return polar(INNER_R - (offset % SPOKE_LENGTH + 0.5) * spacing, (entry + 0.5) * step);
+    for (const spoke of SPOKES) {
+      const index = spoke.positions.indexOf(position);
+      if (index >= 0) return polar(INNER_R - (index + 0.5) * CELL, spoke.angle);
+    }
   }
-  return polar((INNER_R + OUTER_R) / 2, (position + 0.5) * step);
+  return polar((INNER_R + OUTER_R) / 2, position * STEP + 30);
 }
 
 function tokenPosition(player: GamePlayerState, peers: GamePlayerState[]) {
@@ -83,7 +79,7 @@ function tokenPosition(player: GamePlayerState, peers: GamePlayerState[]) {
   const sameTile = peers.filter((p) => p.boardPosition === position);
   const index = sameTile.findIndex((p) => p.id === player.id);
   const angle = (index * 360) / sameTile.length;
-  if (position === CENTER_POSITION) return polar(55, angle);
+  if (position === CENTER_POSITION) return polar(32, angle);
   const point = tileCenter(position);
   if (sameTile.length === 1) return point;
   const offset = polar(15, angle);
@@ -113,69 +109,62 @@ export function Board({ state, compact = false }: Props) {
         {' · '}{state.config.targetWedges} quesitos + central
       </div>
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="board-svg" role="img" aria-label="Tablero de Trivial">
-        <circle cx={CENTER} cy={CENTER} r={OUTER_R + 10} fill="#142d39" stroke="#c39047" strokeWidth="5" />
-        <circle cx={CENTER} cy={CENTER} r={INNER_R - 6} fill="none" stroke="#ddb974" strokeWidth="2" />
-        <circle cx={CENTER} cy={CENTER} r={(INNER_R + HUB_R) / 2} fill="none" stroke="#72929a" strokeDasharray="2 8" strokeWidth="2" />
+        <rect x="3" y="3" width="594" height="594" rx="8" fill="#062432" stroke="#bc925b" strokeWidth="4" />
+        <rect x="11" y="11" width="578" height="578" rx="4" fill="none" stroke="#dfbd83" />
+        <circle cx={CENTER} cy={CENTER} r={OUTER_R + 3} fill="none" stroke="#edcd93" strokeWidth="3" />
 
-        {tiles.map((tile) => (
-          <g key={tile.index}>
-            <path
-              d={tilePath(tile.index)}
-              fill={colorOf(tile.categoryId)}
-              fillOpacity={tile.isWedge ? 0.95 : 0.72}
-              stroke="#fffaf0"
-              strokeWidth="1.4"
-            />
-            {tile.isWedge && (
-              <path d={wedgePath(tile.index)} fill="#fffaf0" fillOpacity="0.92" stroke="#d5c8b2" strokeWidth="1" />
-            )}
-            {tile.index % 6 === 3 && !destinations.has(tile.index) && (
-              <text {...tileCenter(tile.index)} dy="6" textAnchor="middle" className="board-roll-again">↻</text>
-            )}
+        {SPOKES.map(({ angle, positions }, spoke) => (
+          <g key={angle}>
+            {positions.map((position, index) => {
+              const category = categories[(spoke + index) % categories.length];
+              return (
+                <g key={position}>
+                  <title>{`Casilla ${position + 1} - ${category.label}`}</title>
+                  <rect transform={`rotate(${angle} 300 300)`} x="271" y={CENTER - INNER_R + index * CELL}
+                    width="58" height={CELL} fill={category.color} stroke="#ffe1aa" strokeWidth="3" />
+                  <Emblem id={category.id} position={position} />
+                </g>
+              );
+            })}
           </g>
         ))}
 
-        {SPOKE_ENTRIES.map((entry, spoke) => {
-          const angle = (entry + 0.5) * (360 / TILES);
-          const color = categories[spoke % categories.length]?.color;
+        {tiles.map(({ index, categoryId, isWedge }) => {
+          const repeat = index % 6 === 3;
+          const point = tileCenter(index);
           return (
-            <g key={entry}>
-              <rect x={CENTER - 28} y={CENTER - INNER_R} width="56" height={INNER_R - HUB_R + 6}
-                transform={`rotate(${angle} ${CENTER} ${CENTER})`}
-                fill="#fff4d9" stroke="#ddb974" strokeWidth="3" rx="8" />
-              {Array.from({ length: SPOKE_LENGTH }, (_, index) => {
-                const position = SPOKE_BASE + spoke * SPOKE_LENGTH + index;
-                const point = tileCenter(position);
-                return (
-                  <g key={position}>
-                    <title>{`Casilla ${position + 1} · ${categories[spoke % categories.length]?.label}`}</title>
-                    <circle cx={point.x} cy={point.y} r="25" fill={color} stroke="#142d39" strokeWidth="2" />
-                    {!destinations.has(position) && (
-                      <text {...point} dy="7" textAnchor="middle" className="board-step">{position + 1}</text>
-                    )}
-                  </g>
-                );
-              })}
+            <g key={index}>
+              <path d={tilePath(index)} fill={repeat || isWedge ? '#f5dcba' : colorOf(categoryId)}
+                stroke="#ffedc7" strokeWidth="2" />
+              {isWedge ? (
+                <path transform={`translate(${point.x} ${point.y}) rotate(${index * STEP + 30})`}
+                  d="M0 15L-14 -10Q0 -17 14 -10Z" fill={colorOf(categoryId)} stroke="#442e21" strokeWidth="2" />
+              ) : repeat ? (
+                <text {...point} dy="9" textAnchor="middle" fontSize="28" fill="#392719">{'\u21bb'}</text>
+              ) : <Emblem id={categoryId} position={index} />}
             </g>
           );
         })}
 
-        <circle cx={CENTER} cy={CENTER} r={HUB_R} fill="#10222e" stroke="#efc775" strokeWidth="6" />
-        <circle cx={CENTER} cy={CENTER} r={HUB_R - 9} fill="none" stroke="#efc775" />
-        {!destinations.has(CENTER_POSITION) && (
-          <>
-            <text x={CENTER} y={CENTER - 6} textAnchor="middle" className="board-center-title">CENTRAL</text>
-            <text x={CENTER} y={CENTER + 26} textAnchor="middle" className="board-dice">
-              {state.currentTurn?.diceValue != null && !state.currentTurn.question ? `🎲 ${state.currentTurn.diceValue}` : '✦'}
-            </text>
-          </>
-        )}
+        <polygon points={SPOKES.map(({ angle }) => {
+          const p = polar(HUB_R / Math.cos(Math.PI / 6), angle - 30);
+          return `${p.x},${p.y}`;
+        }).join(' ')} fill="#062432" stroke="#ffe1aa" strokeWidth="3" />
+        <circle cx={CENTER} cy={CENTER} r="37" fill="none" stroke="#d7ab69" strokeWidth="3" />
+        {SPOKES.map(({ angle }) => {
+          const p = polar(36, angle);
+          return <line key={angle} x1={CENTER} y1={CENTER} x2={p.x} y2={p.y} stroke="#d7ab69" strokeWidth="4" />;
+        })}
+        <circle cx={CENTER} cy={CENTER} r="19" fill="#062432" stroke="#d7ab69" strokeWidth="2" />
+        <text x={CENTER} y={CENTER + 8} textAnchor="middle" fontSize="23" fill="#ffe1aa">
+          {state.phase === 'TURN_MOVE' ? state.currentTurn?.diceValue : '\u2726'}
+        </text>
 
         {Array.from(destinations, (position) => {
           const point = tileCenter(position);
           return (
             <g key={position}>
-              <circle cx={point.x} cy={point.y} r="21" fill="#ffda59" stroke="#142d39" strokeWidth="4" />
+              <circle cx={point.x} cy={point.y} r="16" fill="#ffda59" stroke="#142d39" strokeWidth="2" />
               <text {...point} dy="7" textAnchor="middle" fontSize="20" fontWeight="900" fill="#142d39">
                 {position + 1}
               </text>
@@ -191,7 +180,7 @@ export function Board({ state, compact = false }: Props) {
               <circle
                 cx={x}
                 cy={y}
-                r={isActive ? 17 : 14}
+                r={isActive ? 15 : 13}
                 fill={player.color}
                 stroke="#fff"
                 strokeWidth={isActive ? 4 : 2.5}

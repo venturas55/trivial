@@ -6,18 +6,18 @@ Partida realmente jugable: turnos, dado, movimiento, quesitos, fase final en la 
 ## Tablero (`backend/src/modules/games/board.ts`)
 - 36 casillas en el anillo (`0..35`) + casilla central (`36`).
 - 3 bandas de 12 casillas; en cada banda aparecen todas las categorías activas con **una casilla de quesito por categoría** (3 quesitos por categoría en total). La casilla de salida `0` nunca es de quesito.
-- Al completar todos los quesitos, el jugador entra en la casilla central en su siguiente turno y responde las categorías pendientes de `finalPendingMask`.
+- Al completar todos los quesitos, el jugador debe alcanzar el centro con tirada exacta por uno de los seis caminos de cinco casillas y responde las categorías pendientes de `finalPendingMask`.
 - Fichas, colores, casillas de quesito y centros se renderizan en SVG (`frontend/src/components/Board.tsx`).
 
 ## Motor (fuente de verdad en backend, `backend/src/modules/games/engine.ts`)
-- `game:roll` (o `POST /api/games/:code/roll`): valida turno/fase, tira dado (1-6), mueve, decide categoría y si hay quesito en juego, selecciona pregunta nueva, crea `GameTurn`/`QuestionUsed` y fija `deadlineAt = now + turnTimeSec`.
+- `game:roll` valida el turno y genera el dado. En `TURN_MOVE`, `game:move` valida el destino y activa la pregunta.
 - `game:question`: evento privado solo para el jugador activo con `prompt`, `options`, `deadlineAt`, `isWedge`, `isCenter`, `diceValue` y `boardPosition`. En `game:state` solo se difunde la vista pública (sin enunciado ni opciones).
 - `game:answer` (o `POST /api/games/:code/answer`): valida jugador, `questionId` y plazo; calcula acierto/tiempo; registra `Answer`, actualiza `GamePlayer`, `PlayerStats`, `PlayerCategoryStats` y pasa el turno al siguiente jugador conectado.
 - **Timeout servidor:** `setTimeout` por pregunta + comprobación autoritativa de `deadlineAt` al responder/tirar (recupera estados tras reinicios).
 - **Pausa:** detiene el temporizador, guarda `pausedAt`; al reanudar desplaza `deadlineAt` el tiempo pausado.
-- **Victoria (regla confirmada):** acierto de quesito -> `wedgesMask`; al tener todos,turno en central -> acierto limpia un bit de `finalPendingMask`; si falla pasa turno y conserva pendientes; al llegar a `0` -> `FINISHED` + `winnerPlayerId`.
+- **Victoria (regla confirmada):** acierto de quesito -> `wedgesMask`; al llegar al centro con todos los quesitos -> acierto limpia un bit de `finalPendingMask`; si falla pasa turno y conserva pendientes; al llegar a `0` -> `FINISHED` + `winnerPlayerId`.
 - **Desconexiones:** al quedarse sin conexión el jugador que debía tirar el dado, el turno pasa al siguiente jugador conectado; si se desconecta durante una pregunta activa, el temporizador sigue y al reconectar recibe de nuevo la pregunta (`sendActiveQuestionToUser`).
-- **Simplificación documentada:** al completar los quesitos el jugador **entra automáticamente a la central en su siguiente turno** (mantiene el gesto de tirar el dado, pero no exige tirada exacta para caer en el centro).
+- Ya en el centro, cada turno continúa con las categorías pendientes.
 
 ## Preguntas y traducción (`backend/src/modules/questions/`)
 - Proveedor v1: **The Trivia API** (`/v2/questions`), con filtro real por `categories` y `difficulties`, `limit<=50`, solo `text_choice` de 4 opciones.

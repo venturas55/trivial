@@ -227,10 +227,10 @@ export function Home() {
                       </span>
                     </div>
                     <Link
-                      className="btn btn-secondary"
+                      className="btn btn-primary active-game-join"
                       to={`/${game.isHost ? 'host' : 'play'}/${game.code}`}
                     >
-                      Entrar
+                      {game.isHost ? 'Abrir partida' : 'Unirse ahora'}
                     </Link>
                   </div>
                 ))}

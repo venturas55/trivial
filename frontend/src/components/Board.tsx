@@ -2,8 +2,8 @@ import type { GameState, GamePlayerState } from '../api';
 
 const SIZE = 600;
 const CENTER = SIZE / 2;
-const OUTER_R = 82;
-const INNER_R = 33;
+const OUTER_R = 282;
+const INNER_R = 233;
 const HUB_R = 51;
 const TILES = 36;
 const SPOKE_BASE = 37;

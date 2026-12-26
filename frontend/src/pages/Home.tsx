@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { API_URL, createGame, joinGame, logout } from '../api';
 import { useMe } from '../hooks/useMe';
 
@@ -100,6 +100,9 @@ export function Home() {
                   {me.stats.averageResponseMs !== null &&
                     ` · Media: ${(me.stats.averageResponseMs / 1000).toFixed(1)} s`}
                 </p>
+                <Link className="btn btn-secondary" to="/profile">
+                  Ver perfil e historial
+                </Link>
                 <button className="btn btn-secondary" type="button" onClick={handleLogout}>
                   Cerrar sesión
                 </button>

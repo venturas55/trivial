@@ -19,11 +19,12 @@ validación con datos reales queda reservada al entorno VPS, según el plan.
   - tiempo medio de respuesta;
   - estadísticas por categoría.
 - La pantalla principal muestra el resumen disponible de la cuenta.
+- Ruta `/profile` con perfil, tarjetas de métricas, estadísticas por categoría,
+  curiosidades e historial reciente.
 - `/api/me/history` conserva el historial de las últimas 20 participaciones.
 
 ## Pendiente
 
-- Vista dedicada de perfil/historial.
 - Estadísticas curiosas: jugador más rápido, mayor remontada y pregunta más
   fallada.
 - Validación con partidas persistidas en MariaDB del VPS.

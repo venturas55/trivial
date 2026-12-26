@@ -46,6 +46,23 @@ export type MeResponse = {
   categoryStats: CategoryStats[];
 };
 
+export type HistoryGame = {
+  id: string;
+  code: string;
+  status: string;
+  provider: string;
+  difficulty: string;
+  createdAt: string;
+  startedAt: string | null;
+  endedAt: string | null;
+  position: number;
+  wedgesMask: number;
+  finalPendingMask: number;
+  questionsAnswered: number;
+  questionsCorrect: number;
+  bestStreak: number;
+};
+
 export type InfoResponse = {
   name: string;
   phase: string;
@@ -186,6 +203,13 @@ export async function fetchMe(): Promise<MeResponse | null> {
   if (res.status === 401) return null;
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as MeResponse;
+}
+
+export async function fetchHistory(): Promise<HistoryGame[]> {
+  const res = await request('/api/me/history');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as { games: HistoryGame[] };
+  return body.games;
 }
 
 export async function logout(): Promise<void> {

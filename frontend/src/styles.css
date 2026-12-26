@@ -285,11 +285,11 @@ select, input {
 .board-svg { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; }
 .board-center-title {
   fill: #f1b616;
-  font-size: 34px;
+  font-size: 21px;
   font-weight: 900;
-  letter-spacing: 0.14em;
 }
-.board-center-sub { fill: #f4efe6; font-size: 15px; font-weight: 700; }
+.board-caption { text-align: center; font-weight: 700; overflow-wrap: anywhere; }
+.board-step { fill: white; font-size: 21px; font-weight: 900; stroke: #142d39; stroke-width: 3px; paint-order: stroke; }
 .board-dice { fill: #f1b616; font-size: 30px; font-weight: 800; }
 .board-roll-again { fill: #fffaf0; font-size: 18px; font-weight: 900; pointer-events: none; }
 .board-token-text { fill: #fff; font-size: 15px; font-weight: 800; }

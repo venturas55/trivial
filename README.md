@@ -8,6 +8,8 @@ Aplicación web multijugador inspirada en Trivial Pursuit (proyecto en desarroll
 
 El anfitrión empieza. En tu turno, pulsa **Lanzar dado** y elige una casilla disponible. El botón aparece solo para quien tiene el turno, con la partida activa y en fase de tirada.
 
+Los seis caminos al centro tienen dos casillas cada uno. Tras tirar, busca los números en amarillo y elige el destino correspondiente en el panel.
+
 ## Stack (v1)
 - Backend: Node.js + TypeScript + Fastify + Socket.IO
 - Frontend: React + Vite + TypeScript

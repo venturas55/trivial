@@ -24,6 +24,7 @@ const envSchema = z.object({
   TRANSLATION_TARGET_LANG: z.string().default('es'),
   LIBRETRANSLATE_URL: z.string().default('http://localhost:5000'),
   TRANSLATION_API_KEY: z.string().default(''),
+  OPENTDB_BASE_URL: z.string().default('https://opentdb.com'),
   FRONTEND_DIST_DIR: z.string().default('../frontend/dist'),
 });
 

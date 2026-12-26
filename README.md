@@ -4,7 +4,7 @@ Aplicación web multijugador inspirada en Trivial Pursuit (proyecto en desarroll
 
 - **Slug:** `trivial`
 - **Dominio previsto:** `trivial.guardiandelfaro.es`
-- **Estado:** Fase 4 (motor de juego, The Trivia API, traducción y tablero)
+- **Estado:** Fase 5 en curso (OpenTDB integrado; falta validación con Docker y proveedor real)
 
 ## Stack (v1)
 - Backend: Node.js + TypeScript + Fastify + Socket.IO
@@ -85,7 +85,7 @@ La validación del ID token se realiza en backend (emisor, audiencia, firma y ca
 
 ## Preguntas y traducción
 - Proveedor activo en Fase 4: **The Trivia API** (sin clave, filtrado por categoría y dificultad, dedupe por partida).
-- Open Trivia DB: Fase 5.
+- Open Trivia DB: integrado en Fase 5 con token de sesión, `encode=url3986`, cola de una petición cada cinco segundos y manejo de `response_code`/backoff.
 - Traducción al momento en backend con caché en BD y fallback a inglés:
   - `TRANSLATION_PROVIDER=none|libretranslate|deepl`
   - `TRANSLATION_TARGET_LANG=es`

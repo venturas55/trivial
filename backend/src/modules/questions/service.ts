@@ -2,6 +2,7 @@ import type { Difficulty, Game, QuestionProvider } from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
 import { GameError } from '../games/errors.js';
 import { theTriviaApiProvider } from './providers/the-trivia-api.js';
+import { openTdbProvider } from './providers/opentdb.js';
 import { translateQuestion, type TranslatedQuestion } from './translator.js';
 import { isValidMultipleChoice, type NormalizedQuestion } from './types.js';
 
@@ -14,11 +15,8 @@ export type SelectedQuestion = {
 
 function getAdapter(provider: QuestionProvider) {
   if (provider === 'THE_TRIVIA_API') return theTriviaApiProvider;
-  throw new GameError(
-    'PROVIDER_NOT_READY',
-    400,
-    'Open Trivia DB se activará en una fase posterior; elige The Trivia API',
-  );
+  if (provider === 'OPENTDB') return openTdbProvider;
+  throw new GameError('PROVIDER_NOT_READY', 400, 'Proveedor de preguntas no disponible');
 }
 
 /**

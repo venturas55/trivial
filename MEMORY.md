@@ -118,14 +118,27 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Fase 1: bootstrap (Fastify, Vite, Docker, health, `/api/info`).
 - Fase 2: Prisma + MariaDB + migración inicial + servicio `migrations`; Google OAuth/OIDC validado en backend, sesión httpOnly hasheada, logout, `/api/me`, `PATCH /api/me`, `/api/me/history`; Helmet, CORS, rate limiting.
 - Fase 3: Socket.IO autenticado por cookie, salas `game:<CODE>`, presencia/reconexión, `stateVersion`; REST de partidas (crear, consultar, unirse, configurar, acciones start/pause/resume/finish); QR y lobby en `/host/:code` y `/play/:code`; configuración de tiempo, dificultad, proveedor, jugadores y categorías; 6 categorías canónicas; tests Vitest de esquemas.
-- Fase 4: tablero circular de 36 casillas + central, motor servidor (dado/movimiento/quesitos/fase central/victoria, timeout y pausa), The Trivia API con filtro real por categoría/dificultad y dedupe, traducción al vuelo con caché y fallback, vista TV y preguntas móvil con temporizador; 15 tests Vitest.
+- Fase 4: tablero circular de 36 casillas + central, motor servidor (dado/movimiento/quesitos/fase central/victoria, timeout y pausa), The Trivia API con filtro real por categoría/dificultad y dedupe, traducción al vuelo con caché y fallback, vista TV y preguntas móvil con temporizador.
+- Fase 5 (parcial): adaptador OpenTDB con token de sesión, `encode=url3986`, mapeo de categorías, normalización, cola de una petición cada 5 segundos y manejo de `response_code` 1/3/4/5; selector de proveedor conectado; tests de normalización.
 
-## 11. Funcionalidades pendientes
-- Fase 5: OpenTDB (prefetch/cola/backoff) y robustez de reconexión en turno activo.
+## 11. Seguimiento del plan por fases
+
+| Fase | Estado | Evidencia |
+|---|---|---|
+| 0 — Análisis y diseño | ✅ Completada | `MEMORY.md`, decisiones y roadmap documentados |
+| 1 — Bootstrap técnico | ✅ Completada | Docker/Compose, Fastify, Vite, health y migraciones base |
+| 2 — Auth y usuarios | ✅ Completada | Google OIDC validado, sesiones, perfil y protección API |
+| 3 — Partidas y lobby | ✅ Completada | REST, Socket.IO, presencia, QR y lobby |
+| 4 — Motor MVP + The Trivia API | ✅ Implementada; validación E2E pendiente | Motor, tablero, preguntas, traducción y tests |
+| 5 — OpenTDB + robustez | 🟡 En curso | Adaptador integrado y 17 tests; falta Docker/proveedor real/reconexión manual |
+| 6 — Estadísticas e historial | ⬜ Pendiente | — |
+| 7 — Despliegue y hardening | ⬜ Pendiente | — |
+
+## 12. Funcionalidades pendientes
 - Fase 6: estadísticas avanzadas y curiosidades (jugador más rápido, mayor remontada, pregunta más difícil, categoría con más fallos).
 - Mejoras posteriores: animaciones/sonidos, ranking global, moderación de preguntas.
 
-## 12. Decisiones técnicas
+## 13. Decisiones técnicas
 - 2026-03-26: producto real jugable por fases, servidor como fuente de verdad.
 - 2026-03-26: slug `trivial`; React + Vite + TypeScript web SPA.
 - 2026-03-26: traducción al momento en backend con caché y fallback a inglés.
@@ -133,29 +146,26 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - 2026-03-26: Prisma 6.6.0 fijado (Prisma 8 CLI dio `CLI.V7_FLAG` con `--datasource-provider`).
 - 2026-12-26: Google OAuth implementado con `google-auth-library` (verificación ID token), sesión en DB; credenciales pendientes de configurar por el usuario.
 - 2026-12-26: mismo origen para SPA + API + Socket.IO (backend sirve estáticos; proxies en Vite y Nginx) para que el QR funcione en LAN sin `localhost`; backend Dockerfile con contexto raíz.
+- 2026-12-26: OpenTDB usa token de sesión y una cola compartida con separación mínima de 5 segundos entre peticiones para respetar su rate limit.
 
-## 13. Problemas conocidos / bloqueos
+## 14. Problemas conocidos / bloqueos
 - Docker no está instalado en esta máquina: no se puede ejecutar `docker compose up` ni aplicar migraciones a una BD real aquí.
 - Google OAuth sin credenciales en `.env`: login real pendiente de verificación.
 - Repo `venturas55/trivial` no creado aún en GitHub: `gh repo create` devolvió HTTP 403 con el PAT actual (sin permiso `repo`), aunque SSH funciona. Pendiente creación manual en GitHub y `git push -u origin main`.
 - Las dos APIs devuelven preguntas mayormente en inglés -> traducción backend en Fase 4.
 
-## 14. Último estado de desarrollo
-- Commits locales en `main`: `d9dcf16` (Fase 1), `fd6a89e` (esquema + migración inicial), `1cac57b` (Fase 2), `e51d00d` (Fase 3).
-- **Fase 4 implementada, pendiente de commit**:
-  - Migración `20260326120000_game_runtime`.
-  - `backend/src/modules/games/{board,engine,errors,types}.ts`; `service.ts` y `routes.ts` ampliados; `realtime/socket.ts` con `game:roll`/`game:answer` y reenvío de pregunta activa al reconectar; `index.ts` versión `0.4.0`.
-  - `backend/src/modules/questions/{types,service,translator}.ts`, `providers/the-trivia-api.ts`, `categories.ts`.
-  - `backend/tests/{board,questions}.test.ts` (15 tests totales).
-  - `frontend/src/components/{Board,ActiveGame}.tsx`, `pages/GameRoom.tsx`, `api.ts`, `realtime.ts`, `styles.css`, `vite.config.ts`, `nginx.conf`.
-  - `backend/src/static.ts`, `backend/Dockerfile` (contexto raíz + build frontend), `.env.example`, `compose.yaml`, `README.md`, `docs/fase-4-motor-y-preguntas.md`.
-- Verificaciones Fase 4: `prisma validate/generate`, `npm run typecheck`, `npm run build` backend/frontend OK; `npm test` 15/15 OK; consulta real a The Trivia API (10/10 en categoría solicitada, 4 opciones); smoke backend sin DB (`/api/info` 200 `gameEngine: active`, `/`, `/play/ABCDEF` y assets 200, `/api/nope` 404, `/health` 503, Socket.IO 200).
+## 15. Último estado de desarrollo
+- Commits locales en `main`: `d9dcf16` (Fase 1), `fd6a89e` (esquema + migración inicial), `1cac57b` (Fase 2), `e51d00d` (Fase 3), `d2d797b` (Fase 4).
+- Fase 4 está en `d2d797b` y sus verificaciones previas fueron correctas: Prisma, build/typecheck, 15/15 tests, consulta real a The Trivia API y smoke HTTP/Socket.IO sin DB.
+- Fase 5 en el árbol de trabajo: `backend/src/modules/questions/providers/opentdb.ts`, conexión en `service.ts`, `backend/tests/opentdb.test.ts` y `docs/fase-5-opentdb.md`.
+- Verificación actual de Fase 5: `npm test` 17/17, `npm run typecheck`, builds backend/frontend y consulta real OpenTDB (2 preguntas de ciencia, 4 opciones) correctos.
+- Modificación previa no relacionada detectada y conservada: `OPENTDB_BASE_URL` en `backend/src/config/env.ts`.
 - **Decisión de despliegue (2026-12-26):** el usuario aún no ha dado dirección de VPS; no se ha desplegado nada. Se sigue Opción A (terminar juego y verificar en local/LAN antes de preparar despliegue HTTPS).
 - **Bloqueos:** Docker no instalado en esta máquina; Google OAuth sin credenciales; repo `venturas55/trivial` pendiente de creación en GitHub (PAT sin permiso `repo`, SSH OK).
 
-## 15. Próximos pasos
-1. Commit de Fase 4; cuando el usuario cree el repo `trivial` en GitHub: `git push -u origin main`.
-2. Verificar Fase 2-4 con Docker y credenciales Google (migraciones, login real, partida de 2 dispositivos en LAN abriendo la TV en `http://<IP>:3000` con `VITE_API_URL`/`VITE_PUBLIC_URL` vacíos).
-3. Fase 5: OpenTDB (prefetch/cola/backoff) + robustez de reconexión en turno activo.
-4. Fase 6: estadísticas avanzadas/curiosas.
-5. Fase posterior: preparar infraestructura de producción (Nginx + Certbot, mismo origen para `/api` y `/socket.io`, publicación limitada de puertos) cuando el usuario facilite VPS/dominio.
+## 16. Próximos pasos
+1. Añadir mocks de `fetch` para token, `response_code` y rate limit de OpenTDB.
+2. Ejecutar consulta real OpenTDB y partida completa en Docker cuando Docker esté disponible.
+3. Completar prueba manual multi-cliente, especialmente reconexión durante pregunta activa.
+4. Cerrar Fase 5 y pasar a Fase 6 (estadísticas e historial).
+5. Preparar Fase 7 cuando el usuario facilite VPS/dominio.

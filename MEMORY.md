@@ -120,7 +120,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Fase 2: Prisma + MariaDB + migración inicial + servicio `migrations`; Google OAuth/OIDC validado en backend, sesión httpOnly hasheada, logout, `/api/me`, `PATCH /api/me`, `/api/me/history`; Helmet, CORS, rate limiting.
 - Fase 3: Socket.IO autenticado por cookie, salas `game:<CODE>`, presencia/reconexión, `stateVersion`; REST de partidas (crear, consultar, unirse, configurar, acciones start/pause/resume/finish); QR y lobby en `/host/:code` y `/play/:code`; configuración de tiempo, dificultad, proveedor, jugadores y categorías; 6 categorías canónicas; tests Vitest de esquemas.
 - Fase 4: tablero circular de 36 casillas + central, motor servidor (dado/movimiento/quesitos/fase central/victoria, timeout y pausa), The Trivia API con filtro real por categoría/dificultad y dedupe, traducción al vuelo con caché y fallback, vista TV y preguntas móvil con temporizador.
-- Mejora de turnos/tablero (pendiente de despliegue): dado animado en cliente, elección de casilla validada por servidor, seis radios de acceso a la central, casillas de “vuelve a tirar” y selector de destinos en móvil/TV.
+- Mejora de turnos/tablero desplegada: dado animado en cliente, elección de casilla validada por servidor, seis radios de acceso a la central, casillas de “vuelve a tirar” y selector de destinos en móvil/TV.
 - Fase 5 (parcial): adaptador OpenTDB con token de sesión, `encode=url3986`, mapeo de categorías, normalización, cola de una petición cada 5 segundos y manejo de `response_code` 1/3/4/5; selector de proveedor conectado; tests de normalización.
 
 ## 11. Seguimiento del plan por fases
@@ -165,12 +165,11 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Preparación VPS: `compose.vps.yaml`, `.dockerignore`, `infra/nginx/trivial.conf`, `infra/scripts/backup-mariadb.sh` y `docs/despliegue-vps.md`; producción rechaza secretos, URLs y OAuth inseguros al arrancar.
 - Runtime de producción fijado en Node 22 Alpine porque las dependencias actuales de Google requieren Node 22 o superior.
 - Modificación previa no relacionada detectada y conservada: `OPENTDB_BASE_URL` en `backend/src/config/env.ts`.
-- **Despliegue inicial (2026-12-26):** VPS `152.228.133.198`, aplicación en `/opt/apps/trivial`, MariaDB healthy, tres migraciones aplicadas, backend healthy en `127.0.0.1:3000`, Nginx público responde en `https://trivial.guardiandelfaro.es`; release desplegado `d93f34f`.
+- **Despliegue (2026-12-26):** VPS `152.228.133.198`, aplicación en `/opt/apps/trivial`, MariaDB healthy, migraciones aplicadas, backend healthy en `127.0.0.1:3000`, Nginx público responde en `https://trivial.guardiandelfaro.es`; release desplegado `64475ca`.
 - **Bloqueos:** Docker no está instalado en esta máquina local; falta validar en VPS una partida completa multi-cliente con el nuevo flujo; repo GitHub pendiente de creación (PAT sin permiso `repo`).
 
 ## 16. Próximos pasos
-1. Desplegar la mejora de turnos/tablero en el VPS.
-2. Validar desde móvil login Google, retorno al QR y partida completa con elección de movimiento.
-3. Ejecutar una partida multi-cliente y validar reconexión durante pregunta activa.
-4. Configurar backups periódicos y verificar restauración en una instancia aislada.
-5. Crear el repositorio GitHub y configurar el flujo de publicación/rollback.
+1. Validar desde móvil login Google, retorno al QR y partida completa con elección de movimiento.
+2. Ejecutar una partida multi-cliente y validar reconexión durante pregunta activa.
+3. Configurar backups periódicos y verificar restauración en una instancia aislada.
+4. Crear el repositorio GitHub y configurar el flujo de publicación/rollback.

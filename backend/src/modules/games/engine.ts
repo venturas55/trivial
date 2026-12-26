@@ -233,7 +233,8 @@ async function applyResolution(
       where: { userId: player.userId },
       create: {
         userId: player.userId,
-        gamesPlayed: 1,
+        // gamesPlayed se contabiliza al iniciar la partida, no por respuesta.
+        gamesPlayed: 0,
         gamesWon: winner ? 1 : 0,
         questionsAnswered: 1,
         questionsCorrect: isCorrect ? 1 : 0,

@@ -13,6 +13,20 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
     const stats = await prisma.playerStats.findUnique({
       where: { userId: user.id },
     });
+    const categoryStats = await prisma.playerCategoryStats.findMany({
+      where: { userId: user.id },
+      orderBy: { questionsAnswered: 'desc' },
+    });
+    const baseStats = stats ?? {
+      gamesPlayed: 0,
+      gamesWon: 0,
+      questionsAnswered: 0,
+      questionsCorrect: 0,
+      totalResponseMs: 0,
+      bestStreak: 0,
+      wedgesEarned: 0,
+      fastestCorrectMs: null,
+    };
 
     return {
       user: {
@@ -22,16 +36,18 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         avatarUrl: user.avatarUrl,
         createdAt: user.createdAt,
       },
-      stats: stats ?? {
-        gamesPlayed: 0,
-        gamesWon: 0,
-        questionsAnswered: 0,
-        questionsCorrect: 0,
-        totalResponseMs: 0,
-        bestStreak: 0,
-        wedgesEarned: 0,
-        fastestCorrectMs: null,
+      stats: {
+        ...baseStats,
+        accuracy:
+          baseStats.questionsAnswered > 0
+            ? baseStats.questionsCorrect / baseStats.questionsAnswered
+            : 0,
+        averageResponseMs:
+          baseStats.questionsAnswered > 0
+            ? Math.round(baseStats.totalResponseMs / baseStats.questionsAnswered)
+            : null,
       },
+      categoryStats,
     };
   });
 

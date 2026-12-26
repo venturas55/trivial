@@ -92,7 +92,13 @@ export function Home() {
                   </div>
                 </div>
                 <p className="muted small">
-                  Partidas: {me.stats.gamesPlayed} · Ganadas: {me.stats.gamesWon}
+                  Partidas: {me.stats.gamesPlayed} · Ganadas: {me.stats.gamesWon} ·
+                  Aciertos: {Math.round(me.stats.accuracy * 100)}%
+                </p>
+                <p className="muted small">
+                  Preguntas: {me.stats.questionsAnswered} · Racha máxima: {me.stats.bestStreak}
+                  {me.stats.averageResponseMs !== null &&
+                    ` · Media: ${(me.stats.averageResponseMs / 1000).toFixed(1)} s`}
                 </p>
                 <button className="btn btn-secondary" type="button" onClick={handleLogout}>
                   Cerrar sesión

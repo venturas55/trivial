@@ -30,11 +30,20 @@ export type PlayerStats = {
   bestStreak: number;
   wedgesEarned: number;
   fastestCorrectMs: number | null;
+  accuracy: number;
+  averageResponseMs: number | null;
+};
+
+export type CategoryStats = {
+  category: string;
+  questionsAnswered: number;
+  questionsCorrect: number;
 };
 
 export type MeResponse = {
   user: UserProfile;
   stats: PlayerStats;
+  categoryStats: CategoryStats[];
 };
 
 export type InfoResponse = {

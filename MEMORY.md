@@ -131,7 +131,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 | 3 — Partidas y lobby | ✅ Completada | REST, Socket.IO, presencia, QR y lobby |
 | 4 — Motor MVP + The Trivia API | ✅ Implementada; validación E2E pendiente | Motor, tablero, preguntas, traducción y tests |
 | 5 — OpenTDB + robustez | 🟡 En curso | Adaptador integrado, consulta real y 19 tests; falta Docker/reconexión manual |
-| 6 — Estadísticas e historial | ⬜ Pendiente | — |
+| 6 — Estadísticas e historial | 🟡 En curso | Historial y métricas globales existentes; añadidas métricas por categoría/promedio y corrección de contador de partidas |
 | 7 — Despliegue y hardening | ⬜ Pendiente | — |
 
 ## 12. Funcionalidades pendientes
@@ -159,6 +159,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Fase 4 está en `d2d797b` y sus verificaciones previas fueron correctas: Prisma, build/typecheck, 15/15 tests, consulta real a The Trivia API y smoke HTTP/Socket.IO sin DB.
 - Fase 5 en el árbol de trabajo: `backend/src/modules/questions/providers/opentdb.ts`, conexión en `service.ts`, `backend/tests/opentdb.test.ts` y `docs/fase-5-opentdb.md`.
 - Verificación actual de Fase 5: `npm test` 19/19, `npm run typecheck`, builds backend/frontend y consulta real OpenTDB (2 preguntas de ciencia, 4 opciones) correctos.
+- Fase 6 en curso: `/api/me` devuelve `categoryStats`, porcentaje de acierto y tiempo medio; la pantalla inicial muestra el resumen. `gamesPlayed` ya no se duplica al responder la primera pregunta.
 - Modificación previa no relacionada detectada y conservada: `OPENTDB_BASE_URL` en `backend/src/config/env.ts`.
 - **Decisión de despliegue (2026-12-26):** el usuario aún no ha dado dirección de VPS; no se ha desplegado nada. Se sigue Opción A (terminar juego y verificar en local/LAN antes de preparar despliegue HTTPS).
 - **Bloqueos:** Docker no instalado en esta máquina; Google OAuth sin credenciales; repo `venturas55/trivial` pendiente de creación en GitHub (PAT sin permiso `repo`, SSH OK).

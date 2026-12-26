@@ -195,21 +195,28 @@ triv-ia-l/
 ## 14. ?ltimo estado de desarrollo
 - Fase 0 completada: an?lisis, APIs revisadas, arquitectura y plan por fases definidos.
 - Decisiones confirmadas por usuario: slug `trivial`, React+Vite, traducci?n al momento en backend (con cach?/fallback), regla de victoria con fase final en casilla central.
-- Fase 1 (bootstrap) implementada en c?digo:
-  - Estructura creada: `backend/`, `frontend/`, `infra/`, `docs/`.
+- Fase 1 (bootstrap) completada y commiteada:
+  - Estructura: `backend/`, `frontend/`, `infra/`, `docs/`.
   - Archivos base: `.gitignore`, `.dockerignore`, `.env.example`, `compose.yaml`, `README.md`.
-  - Backend m?nimo Fastify+TS (`/health`, `/api/info`) con Dockerfile; `npm install`, `typecheck` y `build` OK.
-  - Frontend m?nimo React+Vite+TS con Dockerfile+Nginx; consulta `/health`; `npm install`, `typecheck` y `build` OK.
-  - `compose.yaml` preparado para `database` (MariaDB), `backend`, `frontend`.
-- **Bloqueo de verificaci?n runtime:** Docker no est? instalado/disponible en esta m?quina (`docker` no reconocido), por lo que no se pudo ejecutar `docker compose up` aqu?.
-- Git: repo inicializado localmente; sin commit todav?a en esta sesi?n.
+  - Backend m?nimo Fastify+TS (`/health`, `/api/info`) con Dockerfile.
+  - Frontend m?nimo React+Vite+TS con Dockerfile+Nginx.
+  - `compose.yaml` para MariaDB + backend + frontend.
+  - Verificaci?n local: `npm install/typecheck/build` OK en backend y frontend.
+  - **No verificado en runtime Docker** en esta m?quina (Docker no instalado).
+  - Commit: `d9dcf16 chore: bootstrap fase 1 trivial web app`.
+- Fase 2 iniciada (en progreso, sin commit):
+  - A?adidas dependencias backend: Prisma 6.6.0 (`prisma`, `@prisma/client`), zod, fastify cookie/oauth2.
+  - Creado `backend/prisma/schema.prisma` (modelo inicial: User/AuthSession/Game/GamePlayer/GameTurn/QuestionUsed/QuestionTranslation/Answer/PlayerStats/PlayerCategoryStats + enums).
+  - Generada migraci?n SQL inicial: `backend/prisma/migrations/20260326100000_init/migration.sql` + `migration_lock.toml`.
+  - `prisma validate` y `prisma generate` OK (con `DATABASE_URL` local de ejemplo).
+  - Pendiente: integrar Prisma en backend, scripts de migraci?n en arranque/compose, auth Google, endpoints de usuario/sesi?n.
 
 ## 15. Pr?ximos pasos
-1. Ejecutar Fase 1 en m?quina con Docker: `cp .env.example .env` (o Copy-Item), `docker compose build`, `docker compose up -d`, comprobar `http://localhost:3000/health` y `http://localhost:5173`.
-2. Hacer commit inicial de Fase 1.
-3. Fase 2: a?adir Prisma + esquema inicial + migraciones MariaDB.
-4. Fase 2: auth Google OAuth en backend + sesi?n + perfil.
-5. Fase 3: lobby/QR/Socket.IO en tiempo real.
-6. Fase 4: motor de juego + The Trivia API + traducci?n/cach?.
-7. Fase 5: OpenTDB + robustez.
-8. Fase 6: estad?sticas/historial.
+1. Verificar Fase 1 en m?quina con Docker (`docker compose up -d`) cuando est? disponible.
+2. Fase 2 (continuaci?n): integrar Prisma Client en backend y conexi?n DB.
+3. Fase 2: ejecutar migraciones en flujo Docker (entrypoint/script) y validar esquema.
+4. Fase 2: implementar Google OAuth (backend) + callback + sesi?n httpOnly.
+5. Fase 2: endpoints `/api/me`, logout, protecci?n de rutas.
+6. Fase 3: lobby/QR/Socket.IO en tiempo real.
+7. Fase 4: motor de juego + The Trivia API + traducci?n/cach?.
+8. Fase 5: OpenTDB + robustez; Fase 6: estad?sticas.

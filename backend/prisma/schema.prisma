@@ -1,0 +1,249 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum GameStatus {
+  LOBBY
+  ACTIVE
+  PAUSED
+  FINISHED
+  CANCELLED
+}
+
+enum GamePhase {
+  LOBBY
+  TURN_ROLL
+  TURN_MOVE
+  QUESTION
+  CENTER_QUESTION
+  RESOLVED
+  GAME_OVER
+}
+
+enum QuestionProvider {
+  THE_TRIVIA_API
+  OPENTDB
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+  RANDOM
+}
+
+enum AnswerResult {
+  CORRECT
+  INCORRECT
+  TIMEOUT
+}
+
+model User {
+  id            String         @id @default(cuid())
+  googleSub     String?        @unique
+  email         String?        @unique
+  name          String
+  avatarUrl     String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  lastLoginAt   DateTime?
+  hostedGames   Game[]         @relation("HostedGames")
+  gamePlayers   GamePlayer[]
+  answers       Answer[]
+  stats         PlayerStats?
+  categoryStats PlayerCategoryStats[]
+  sessions      AuthSession[]
+}
+
+model AuthSession {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Game {
+  id              String        @id @default(cuid())
+  code            String        @unique
+  hostUserId      String
+  status          GameStatus    @default(LOBBY)
+  phase           GamePhase     @default(LOBBY)
+  provider        QuestionProvider @default(THE_TRIVIA_API)
+  difficulty      Difficulty    @default(RANDOM)
+  language        String        @default("es")
+  maxPlayers      Int           @default(6)
+  turnTimeSec     Int           @default(25)
+  targetWedges    Int           @default(6)
+  stateVersion    Int           @default(0)
+  currentTurnPlayerId String?
+  currentQuestionId   String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  startedAt       DateTime?
+  endedAt         DateTime?
+  host            User          @relation("HostedGames", fields: [hostUserId], references: [id])
+  players         GamePlayer[]
+  turns           GameTurn[]
+  questionsUsed   QuestionUsed[]
+  answers         Answer[]
+
+  @@index([hostUserId])
+  @@index([status])
+}
+
+model GamePlayer {
+  id                 String   @id @default(cuid())
+  gameId             String
+  userId             String
+  displayName        String
+  avatarUrl          String?
+  seatOrder          Int
+  color              String
+  boardPosition      Int      @default(0)
+  wedgesMask         Int      @default(0) // bitmask for 6 categories
+  finalPendingMask   Int      @default(63) // categories pending in center final phase (all 6 bits)
+  isHost             Boolean  @default(false)
+  isConnected        Boolean  @default(true)
+  isEliminated       Boolean  @default(false)
+  correctStreak      Int      @default(0)
+  bestStreak         Int      @default(0)
+  questionsAnswered  Int      @default(0)
+  questionsCorrect   Int      @default(0)
+  joinedAt           DateTime @default(now())
+  lastSeenAt         DateTime @default(now())
+  game               Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user               User     @relation(fields: [userId], references: [id])
+  turns              GameTurn[]
+  answers            Answer[]
+
+  @@unique([gameId, userId])
+  @@unique([gameId, seatOrder])
+  @@index([gameId])
+  @@index([userId])
+}
+
+model GameTurn {
+  id            String      @id @default(cuid())
+  gameId        String
+  playerId      String
+  turnNumber    Int
+  phase         GamePhase
+  diceValue     Int?
+  category      String?
+  questionId    String?
+  result        AnswerResult?
+  startedAt     DateTime    @default(now())
+  endedAt       DateTime?
+  deadlineAt    DateTime?
+  game          Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  player        GamePlayer  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  question      QuestionUsed? @relation(fields: [questionId], references: [id])
+  answers       Answer[]
+
+  @@index([gameId, turnNumber])
+  @@index([playerId])
+}
+
+model QuestionUsed {
+  id                 String           @id @default(cuid())
+  gameId             String
+  provider           QuestionProvider
+  providerQuestionId String?
+  normalizedHash     String
+  category           String
+  difficulty         String
+  prompt             String           @db.Text
+  correctAnswer      String           @db.Text
+  optionsJson        Json
+  translatedPrompt   String?          @db.Text
+  translatedOptionsJson Json?
+  language           String           @default("en")
+  rawPayloadJson     Json?
+  askedAt            DateTime         @default(now())
+  game               Game             @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  turns              GameTurn[]
+  answers            Answer[]
+  translations       QuestionTranslation[]
+
+  @@index([gameId])
+  @@index([gameId, normalizedHash])
+  @@unique([gameId, provider, providerQuestionId])
+}
+
+model QuestionTranslation {
+  id                 String       @id @default(cuid())
+  questionUsedId     String?
+  provider           QuestionProvider
+  providerQuestionId String?
+  normalizedHash     String
+  targetLang         String
+  translatedPrompt   String       @db.Text
+  translatedOptionsJson Json
+  createdAt          DateTime     @default(now())
+  questionUsed       QuestionUsed? @relation(fields: [questionUsedId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, normalizedHash, targetLang])
+  @@index([provider, providerQuestionId])
+}
+
+model Answer {
+  id             String      @id @default(cuid())
+  gameId         String
+  turnId         String
+  playerId       String
+  userId         String
+  questionUsedId String
+  category       String
+  answerGiven    String?     @db.Text
+  isCorrect      Boolean
+  result         AnswerResult
+  responseMs     Int?
+  timedOut       Boolean     @default(false)
+  createdAt      DateTime    @default(now())
+  game           Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  turn           GameTurn    @relation(fields: [turnId], references: [id], onDelete: Cascade)
+  player         GamePlayer  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  user           User        @relation(fields: [userId], references: [id])
+  questionUsed   QuestionUsed @relation(fields: [questionUsedId], references: [id])
+
+  @@index([gameId])
+  @@index([userId])
+  @@index([questionUsedId])
+}
+
+model PlayerStats {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  gamesPlayed        Int      @default(0)
+  gamesWon           Int      @default(0)
+  questionsAnswered  Int      @default(0)
+  questionsCorrect   Int      @default(0)
+  totalResponseMs    Int      @default(0)
+  bestStreak         Int      @default(0)
+  wedgesEarned       Int      @default(0)
+  fastestCorrectMs   Int?
+  updatedAt          DateTime @updatedAt
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PlayerCategoryStats {
+  id                String @id @default(cuid())
+  userId            String
+  category          String
+  questionsAnswered Int    @default(0)
+  questionsCorrect  Int    @default(0)
+  user              User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+  @@index([userId])
+}

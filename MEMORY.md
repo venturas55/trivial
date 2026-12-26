@@ -170,7 +170,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Preparación VPS: `compose.vps.yaml`, `.dockerignore`, `infra/nginx/trivial.conf`, `infra/scripts/backup-mariadb.sh` y `docs/despliegue-vps.md`; producción rechaza secretos, URLs y OAuth inseguros al arrancar.
 - Runtime de producción fijado en Node 22 Alpine porque las dependencias actuales de Google requieren Node 22 o superior.
 - Modificación previa no relacionada detectada y conservada: `OPENTDB_BASE_URL` en `backend/src/config/env.ts`.
-- **Despliegue (2026-12-26):** VPS `152.228.133.198`, aplicación en `/opt/apps/trivial`, MariaDB healthy, migraciones aplicadas, backend healthy en `127.0.0.1:3000`, Nginx público responde en `https://trivial.guardiandelfaro.es`; release desplegado `64475ca`.
+- **Despliegue (2026-12-26):** VPS `152.228.133.198`, aplicación en `/opt/apps/trivial`, MariaDB healthy, migraciones aplicadas, backend healthy en `127.0.0.1:3000`, Nginx público responde en `https://trivial.guardiandelfaro.es`; release desplegado `78ea7a7`.
 - **Bloqueos:** Docker no está instalado en esta máquina local; falta validar en VPS una partida completa multi-cliente con el nuevo flujo; repo GitHub pendiente de creación (PAT sin permiso `repo`).
 
 ## 16. Próximos pasos

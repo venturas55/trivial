@@ -82,6 +82,10 @@ export function emitRoll(): Promise<{ ok: boolean }> {
   return emitWithAck('game:roll', {});
 }
 
+export function emitMove(position: number): Promise<{ ok: boolean }> {
+  return emitWithAck('game:move', { position });
+}
+
 export function emitAnswer(questionId: string, optionIndex: number): Promise<{ ok: boolean }> {
   return emitWithAck('game:answer', { questionId, optionIndex });
 }

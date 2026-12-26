@@ -10,6 +10,7 @@ import {
   allCategoriesMask,
   type CategoryId,
 } from '../questions/categories.js';
+import { reachableMoves } from './board.js';
 import type { PublicAnswerResult, PublicTurnState } from './types.js';
 
 export { GameError } from './errors.js';
@@ -128,6 +129,9 @@ export function serializeGame(
 ): PublicGameState {
   const categories = readCategories(game);
   const activeTurn = game.turns?.[0] ?? null;
+  const activePlayer = activeTurn
+    ? game.players.find((player) => player.id === activeTurn.playerId)
+    : null;
   const question =
     activeTurn?.questionId && activeTurn.deadlineAt && activeTurn.result === null
       ? {
@@ -161,6 +165,24 @@ export function serializeGame(
           category: activeTurn.category,
           deadlineAt: activeTurn.deadlineAt?.toISOString() ?? null,
           question,
+          moveOptions:
+            activeTurn.phase === 'TURN_MOVE' && activePlayer && activeTurn.diceValue
+              ? reachableMoves(activePlayer.boardPosition, activeTurn.diceValue, categories)
+                  .filter(
+                    (option) =>
+                      !option.tile.isCenter ||
+                      (activePlayer.wedgesMask & ((1 << categories.length) - 1)) ===
+                        (1 << categories.length) - 1,
+                  )
+                  .map((option) => ({
+                position: option.position,
+                path: option.path,
+                category: option.tile.categoryId,
+                isWedge: option.tile.isWedge,
+                isRollAgain: option.tile.isRollAgain,
+                isCenter: Boolean(option.tile.isCenter),
+                  }))
+              : [],
         }
       : null),
     lastResult: extras?.lastResult ?? null,

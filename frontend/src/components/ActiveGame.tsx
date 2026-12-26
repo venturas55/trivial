@@ -4,7 +4,7 @@ import type {
   GameState,
   PrivateQuestionView,
 } from '../api';
-import { emitAnswer, emitRoll } from '../realtime';
+import { emitAnswer, emitMove, emitRoll } from '../realtime';
 import { Board } from './Board';
 
 type Props = {
@@ -68,16 +68,27 @@ export function ActiveGame({
   const winner = state.players.find((p) => p.id === state.winnerPlayerId);
   const isMyTurn = state.currentTurnPlayerId === meUserId;
   const canRoll = state.status === 'ACTIVE' && state.phase === 'TURN_ROLL' && isMyTurn && !question && !feedback;
+  const canMove = state.status === 'ACTIVE' && state.phase === 'TURN_MOVE' && isMyTurn;
+  const moveOptions = state.currentTurn?.moveOptions ?? [];
 
   const handleRoll = async () => {
     setRolling(true);
     onFeedback(null);
     try {
+      await new Promise((resolve) => setTimeout(resolve, 900));
       await emitRoll();
     } catch (e) {
       onError(e instanceof Error ? e.message : 'No se pudo tirar el dado');
     } finally {
       setRolling(false);
+    }
+  };
+
+  const handleMove = async (position: number) => {
+    try {
+      await emitMove(position);
+    } catch (e) {
+      onError(e instanceof Error ? e.message : 'No se pudo mover la ficha');
     }
   };
 
@@ -156,9 +167,32 @@ export function ActiveGame({
             )}
 
             {isHost && isMyTurn && canRoll && (
-              <button className="btn btn-primary" type="button" disabled={rolling} onClick={handleRoll}>
-                {rolling ? 'Tirando...' : '🎲 Tirar dado'}
+              <button className="btn btn-primary dice-button" type="button" disabled={rolling} onClick={handleRoll}>
+                <span className={rolling ? 'dice-face dice-rolling' : 'dice-face'}>🎲</span>
+                {rolling ? 'Lanzando...' : 'Lanzar dado'}
               </button>
+            )}
+
+            {isHost && isMyTurn && canMove && (
+              <div className="move-card">
+                <h3>Elige tu casilla</h3>
+                <div className="move-options">
+                  {moveOptions.map((option) => (
+                    <button
+                      className="move-option"
+                      type="button"
+                      key={option.position}
+                      onClick={() => handleMove(option.position)}
+                    >
+                      <strong>Casilla {option.position + 1}</strong>
+                      <span>{categoryLabel(state, option.category)}</span>
+                      {option.isWedge && <em>Quesito</em>}
+                      {option.isRollAgain && <em>Vuelve a tirar</em>}
+                      {option.isCenter && <em>Central</em>}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
 
             {state.status === 'PAUSED' && (
@@ -278,12 +312,34 @@ export function ActiveGame({
                   <p className="notice bad-box">El tiempo ha terminado. Resolviendo turno...</p>
                 )}
               </>
+            ) : canMove ? (
+              <div className="roll-card move-card">
+                <h2>🎲 Has sacado {state.currentTurn?.diceValue}</h2>
+                <p className="muted">Elige una casilla a la que avanzar:</p>
+                <div className="move-options">
+                  {moveOptions.map((option) => (
+                    <button
+                      className="move-option"
+                      type="button"
+                      key={option.position}
+                      onClick={() => handleMove(option.position)}
+                    >
+                      <strong>Casilla {option.position + 1}</strong>
+                      <span>{categoryLabel(state, option.category)}</span>
+                      {option.isWedge && <em>Quesito</em>}
+                      {option.isRollAgain && <em>Vuelve a tirar</em>}
+                      {option.isCenter && <em>Central</em>}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ) : canRoll ? (
               <div className="roll-card">
                 <h2>¡Es tu turno!</h2>
                 <p className="muted">Tira el dado para moverte y recibir tu pregunta.</p>
-                <button className="btn btn-primary btn-lg" type="button" disabled={rolling} onClick={handleRoll}>
-                  {rolling ? 'Tirando...' : '🎲 Tirar dado'}
+                <button className="btn btn-primary btn-lg dice-button" type="button" disabled={rolling} onClick={handleRoll}>
+                  <span className={rolling ? 'dice-face dice-rolling' : 'dice-face'}>🎲</span>
+                  {rolling ? 'Lanzando...' : 'Lanzar dado'}
                 </button>
               </div>
             ) : (

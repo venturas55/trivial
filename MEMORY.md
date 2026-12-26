@@ -106,19 +106,21 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 
 ## 9. Mecánica de juego v1 (confirmada)
 - 2-6 jugadores, sala con código corto + QR, hasta 6 categorías activas (mín. 2).
-- Tablero circular tipo Trivial con 36 casillas en el anillo + casilla central (`36`); 3 bandas de 12 con **3 casillas de quesito por categoría activa** (simplificación frente a las 6 clásicas, documentada en `docs/fase-4-motor-y-preguntas.md`).
+- Tablero circular tipo Trivial con 36 casillas en el anillo, seis radios de dos casillas y casilla central (`48`); 3 bandas de 12 con **3 casillas de quesito por categoría activa** (simplificación frente a las 6 clásicas, documentada en `docs/fase-4-motor-y-preguntas.md`).
 - Turno: tirar dado -> mover a casilla válida -> pregunta de la categoría de la casilla.
 - Acierto en casilla de quesito: gana el quesito de esa categoría si no lo tiene; pasa turno.
+- Turnos: el backend genera el dado, mantiene una fase `TURN_MOVE`, calcula las casillas alcanzables (anillo y seis radios) y valida la casilla elegida antes de generar la pregunta. Las casillas marcadas como “vuelve a tirar” conservan el turno tras responder.
 - Fallo o tiempo agotado: pasa turno.
 - **Fase final (confirmada):** al completar los quesitos, el jugador debe caer en la **casilla central** y responder una pregunta de cada categoría. Si falla, pasa el turno; en su siguiente turno continúa respondiendo solo las categorías pendientes en la central (no reinicia quesitos).
 - **Victoria:** primer jugador que completa todos los quesitos + acierto de una pregunta de cada categoría en la central.
-- Desconexión: `isConnected=false`; si el jugador desconectado debía tirar el dado, el turno pasa al siguiente conectado; si se desconecta con pregunta activa, el temporizador sigue y al reconectar se le reenvía la pregunta.
+- Desconexión: `isConnected=false`; si el jugador desconectado debía tirar el dado o elegir casilla, el turno pasa al siguiente conectado; si se desconecta con pregunta activa, el temporizador sigue y al reconectar se le reenvía la pregunta.
 
 ## 10. Funcionalidades implementadas
 - Fase 1: bootstrap (Fastify, Vite, Docker, health, `/api/info`).
 - Fase 2: Prisma + MariaDB + migración inicial + servicio `migrations`; Google OAuth/OIDC validado en backend, sesión httpOnly hasheada, logout, `/api/me`, `PATCH /api/me`, `/api/me/history`; Helmet, CORS, rate limiting.
 - Fase 3: Socket.IO autenticado por cookie, salas `game:<CODE>`, presencia/reconexión, `stateVersion`; REST de partidas (crear, consultar, unirse, configurar, acciones start/pause/resume/finish); QR y lobby en `/host/:code` y `/play/:code`; configuración de tiempo, dificultad, proveedor, jugadores y categorías; 6 categorías canónicas; tests Vitest de esquemas.
 - Fase 4: tablero circular de 36 casillas + central, motor servidor (dado/movimiento/quesitos/fase central/victoria, timeout y pausa), The Trivia API con filtro real por categoría/dificultad y dedupe, traducción al vuelo con caché y fallback, vista TV y preguntas móvil con temporizador.
+- Mejora de turnos/tablero (pendiente de despliegue): dado animado en cliente, elección de casilla validada por servidor, seis radios de acceso a la central, casillas de “vuelve a tirar” y selector de destinos en móvil/TV.
 - Fase 5 (parcial): adaptador OpenTDB con token de sesión, `encode=url3986`, mapeo de categorías, normalización, cola de una petición cada 5 segundos y manejo de `response_code` 1/3/4/5; selector de proveedor conectado; tests de normalización.
 
 ## 11. Seguimiento del plan por fases
@@ -164,10 +166,11 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Runtime de producción fijado en Node 22 Alpine porque las dependencias actuales de Google requieren Node 22 o superior.
 - Modificación previa no relacionada detectada y conservada: `OPENTDB_BASE_URL` en `backend/src/config/env.ts`.
 - **Despliegue inicial (2026-12-26):** VPS `152.228.133.198`, aplicación en `/opt/apps/trivial`, MariaDB healthy, tres migraciones aplicadas, backend healthy en `127.0.0.1:3000`, Nginx público responde en `https://trivial.guardiandelfaro.es`; release desplegado `d93f34f`.
-- **Bloqueos:** Docker no está instalado en esta máquina local; falta partida completa multi-cliente y verificación de restauración de backup; repo GitHub pendiente de creación (PAT sin permiso `repo`).
+- **Bloqueos:** Docker no está instalado en esta máquina local; falta validar en VPS una partida completa multi-cliente con el nuevo flujo; repo GitHub pendiente de creación (PAT sin permiso `repo`).
 
 ## 16. Próximos pasos
-1. Validar desde móvil login Google, retorno al QR y partida completa.
-2. Ejecutar una partida multi-cliente y validar reconexión durante pregunta activa.
-3. Configurar backups periódicos y verificar restauración en una instancia aislada.
-4. Crear el repositorio GitHub y configurar el flujo de publicación/rollback.
+1. Desplegar la mejora de turnos/tablero en el VPS.
+2. Validar desde móvil login Google, retorno al QR y partida completa con elección de movimiento.
+3. Ejecutar una partida multi-cliente y validar reconexión durante pregunta activa.
+4. Configurar backups periódicos y verificar restauración en una instancia aislada.
+5. Crear el repositorio GitHub y configurar el flujo de publicación/rollback.

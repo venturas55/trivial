@@ -9,6 +9,7 @@ import {
 } from '../modules/auth/session.js';
 import {
   handlePlayerDisconnected,
+  moveTurn,
   rollTurn,
   sendActiveQuestionToUser,
   submitAnswer,
@@ -103,6 +104,18 @@ export function createRealtime(app: FastifyInstance): SocketIOServer {
       if (!joinedCode) return;
       try {
         await rollTurn(io, joinedCode, user.id);
+        ack?.({ ok: true });
+      } catch (err) {
+        const payload = errorPayload(err);
+        ack?.({ ok: false, ...payload });
+        socket.emit('game:error', payload);
+      }
+    });
+
+    socket.on('game:move', async (payload: { position?: number }, ack?: Ack) => {
+      if (!joinedCode) return;
+      try {
+        await moveTurn(io, joinedCode, user.id, Number(payload?.position));
         ack?.({ ok: true });
       } catch (err) {
         const payload = errorPayload(err);

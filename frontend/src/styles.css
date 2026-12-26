@@ -290,6 +290,7 @@ select, input {
 }
 .board-center-sub { fill: #f4efe6; font-size: 15px; font-weight: 700; }
 .board-dice { fill: #f1b616; font-size: 30px; font-weight: 800; }
+.board-roll-again { fill: #fffaf0; font-size: 18px; font-weight: 900; pointer-events: none; }
 .board-token-text { fill: #fff; font-size: 15px; font-weight: 800; }
 .board-legend {
   display: flex;
@@ -345,6 +346,35 @@ select, input {
 }
 .roll-card { text-align: center; padding: 10px 0; }
 .btn-lg { padding: 14px 26px; font-size: 17px; }
+.dice-button { display: inline-flex; align-items: center; gap: 10px; }
+.dice-face { display: inline-block; font-size: 28px; line-height: 1; }
+.dice-rolling { animation: dice-roll 0.18s linear infinite; }
+.move-card { text-align: left; }
+.move-card h2 { text-align: center; }
+.move-card > p { text-align: center; }
+.move-options { display: grid; gap: 10px; margin-top: 14px; }
+.move-option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.move-option:hover { border-color: var(--accent); background: #f7f2e8; }
+.move-option span { color: var(--muted); font-size: 13px; }
+.move-option em { grid-column: 1 / -1; color: var(--accent2); font-size: 12px; font-style: normal; font-weight: 700; }
+@keyframes dice-roll {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.25); }
+  100% { transform: rotate(360deg) scale(1); }
+}
 
 @media (max-width: 960px) {
   .active-game { grid-template-columns: 1fr; }

@@ -5,7 +5,10 @@ const CENTER = SIZE / 2;
 const OUTER_R = 278;
 const INNER_R = 178;
 const TILES = 36;
-const CENTER_POSITION = 36;
+const SPOKE_BASE = 36;
+const SPOKE_LENGTH = 2;
+const CENTER_POSITION = 48;
+const SPOKE_ENTRIES = [0, 6, 12, 18, 24, 30];
 
 function polar(radius: number, angleDeg: number): { x: number; y: number } {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
@@ -70,6 +73,13 @@ function tokenPosition(player: GamePlayerState, peers: GamePlayerState[]): { x: 
     const p = polar(52, angle);
     return p;
   }
+  if (player.boardPosition >= SPOKE_BASE && player.boardPosition < CENTER_POSITION) {
+    const spoke = Math.floor((player.boardPosition - SPOKE_BASE) / SPOKE_LENGTH);
+    const distance = ((player.boardPosition - SPOKE_BASE) % SPOKE_LENGTH) + 1;
+    const angle = SPOKE_ENTRIES[spoke] * (360 / TILES) + 360 / TILES / 2;
+    const p = polar(OUTER_R - distance * 48, angle);
+    return p;
+  }
   const sameTile = peers.filter((p) => p.boardPosition === player.boardPosition);
   const idx = sameTile.findIndex((p) => p.id === player.id);
   const step = 360 / TILES;
@@ -108,8 +118,51 @@ export function Board({ state, compact = false }: Props) {
             {tile.isWedge && (
               <path d={wedgePath(tile.index)} fill="#fffaf0" fillOpacity="0.92" stroke="#d5c8b2" strokeWidth="1" />
             )}
+            {tile.index % 6 === 3 && (
+              <text
+                x={polar((INNER_R + OUTER_R) / 2, tile.index * (360 / TILES) + 360 / TILES / 2).x}
+                y={polar((INNER_R + OUTER_R) / 2, tile.index * (360 / TILES) + 360 / TILES / 2).y + 5}
+                textAnchor="middle"
+                className="board-roll-again"
+              >
+                ↻
+              </text>
+            )}
           </g>
         ))}
+
+        {SPOKE_ENTRIES.map((entry, spoke) => {
+          const angle = entry * (360 / TILES) + 360 / TILES / 2;
+          const start = polar(INNER_R - 2, angle);
+          const end = polar(OUTER_R + 1, angle);
+          return (
+            <g key={`spoke-${spoke}`}>
+              <line
+                x1={start.x}
+                y1={start.y}
+                x2={end.x}
+                y2={end.y}
+                stroke="#fffaf0"
+                strokeWidth="42"
+                strokeLinecap="round"
+              />
+              {[1, 2].map((distance) => {
+                const p = polar(OUTER_R - distance * 48, angle);
+                return (
+                  <circle
+                    key={distance}
+                    cx={p.x}
+                    cy={p.y}
+                    r="20"
+                    fill="#efe7d8"
+                    stroke="#d5c8b2"
+                    strokeWidth="2"
+                  />
+                );
+              })}
+            </g>
+          );
+        })}
 
         <circle cx={CENTER} cy={CENTER} r={INNER_R - 8} fill="#1f2a2e" stroke="#f1b616" strokeWidth="5" />
         <circle cx={CENTER} cy={CENTER} r={INNER_R - 22} fill="none" stroke="#f1b616" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="6 6" />

@@ -6,10 +6,10 @@ import { CATEGORY_IDS } from '../questions/categories.js';
 import { getUsedHashes, selectQuestion } from '../questions/service.js';
 import {
   CENTER_POSITION,
+  boardTileAt,
   firstSetBit,
   hasWedge,
-  nextRingPosition,
-  tileAt,
+  reachableMoves,
   wedgeMaskForCategory,
 } from './board.js';
 import { GameError } from './errors.js';
@@ -188,7 +188,13 @@ async function applyResolution(
     }
   }
 
-  const nextPlayerId = winner ? null : nextTurnPlayerId(game, player.id);
+  const rollAgain =
+    !winner && !turn.isCenter && boardTileAt(player.boardPosition, categories).isRollAgain;
+  const nextPlayerId = winner
+    ? null
+    : rollAgain
+      ? player.id
+      : nextTurnPlayerId(game, player.id);
   const globalStats = await prisma.playerStats.findUnique({
     where: { userId: player.userId },
   });
@@ -290,6 +296,7 @@ async function applyResolution(
       earnedWedge,
       clearedCenterCategory,
       winner: false,
+      rollAgain,
       at: now.toISOString(),
     };
     setLastResult(key, answerResult);
@@ -307,6 +314,7 @@ async function applyResolution(
     earnedWedge,
     clearedCenterCategory,
     winner,
+    rollAgain,
     wedgesMask: newWedgesMask,
     finalPendingMask: newFinalPendingMask,
   };
@@ -329,7 +337,79 @@ export async function resolveExpired(io: SocketIOServer, code: string): Promise<
   await applyResolution(io, live.game, live.turn, live.question, 'TIMEOUT', null, null);
 }
 
-/** Lanzar dado, mover y generar pregunta para el jugador en turno. */
+async function activateQuestion(
+  io: SocketIOServer,
+  game: GameWithPlayers,
+  player: GamePlayer,
+  turn: GameTurn,
+  categoryId: string,
+  boardPosition: number,
+  isCenter: boolean,
+  isWedge: boolean,
+): Promise<void> {
+  const usedHashes = await getUsedHashes(game.id);
+  const selected = await selectQuestion(game, categoryId, usedHashes);
+  const now = new Date();
+  const deadlineAt = new Date(now.getTime() + game.turnTimeSec * 1000);
+  const questionUsed = await prisma.questionUsed.create({
+    data: {
+      gameId: game.id,
+      provider: selected.question.provider,
+      providerQuestionId: selected.question.providerQuestionId,
+      normalizedHash: selected.question.normalizedHash,
+      category: selected.question.category,
+      difficulty: selected.question.difficulty,
+      prompt: selected.question.prompt,
+      correctAnswer: selected.question.correctAnswer,
+      correctOptionIndex: selected.correctOptionIndex,
+      optionsJson: selected.question.options,
+      translatedPrompt: selected.translation.translated ? selected.translation.prompt : null,
+      translatedOptionsJson: selected.translation.translated
+        ? selected.translation.options
+        : Prisma.JsonNull,
+      language: selected.translation.language,
+      rawPayloadJson: selected.question.rawPayload as object | undefined,
+    },
+  });
+  const updatedTurn = await prisma.gameTurn.update({
+    where: { id: turn.id },
+    data: {
+      phase: isCenter ? 'CENTER_QUESTION' : 'QUESTION',
+      category: categoryId,
+      isWedge,
+      isCenter,
+      questionId: questionUsed.id,
+      startedAt: now,
+      deadlineAt,
+    },
+  });
+  await prisma.gamePlayer.update({
+    where: { id: player.id },
+    data: { boardPosition },
+  });
+  await prisma.game.update({
+    where: { code: game.code },
+    data: {
+      phase: isCenter ? 'CENTER_QUESTION' : 'QUESTION',
+      currentQuestionId: questionUsed.id,
+      stateVersion: { increment: 1 },
+    },
+  });
+  setLastResult(game.code, null);
+
+  const state = (await getGameState(game.code))!;
+  io.to(`game:${game.code}`).emit('game:state', state);
+  const privateQuestion: PrivateQuestionView & { diceValue: number; boardPosition: number } = {
+    ...toPrivateQuestion(updatedTurn, questionUsed, isWedge, isCenter),
+    timeSec: game.turnTimeSec,
+    diceValue: updatedTurn.diceValue!,
+    boardPosition,
+  };
+  emitToUser(io, game.code, player.userId, 'game:question', privateQuestion);
+  scheduleTimeout(io, game.code, deadlineAt);
+}
+
+/** Lanzar el dado. El jugador elige la casilla después en fase TURN_MOVE. */
 export async function rollTurn(
   io: SocketIOServer,
   code: string,
@@ -357,94 +437,93 @@ export async function rollTurn(
   const allWedges = (1 << categories.length) - 1;
   const isCenter = (player.wedgesMask & allWedges) === allWedges;
   const diceValue = crypto.randomInt(1, 7);
-  let boardPosition: number;
-  let categoryId: string;
-  let isWedge = false;
-
-  if (isCenter) {
-    boardPosition = CENTER_POSITION;
-    const pendingIndex = firstSetBit(player.finalPendingMask & allWedges);
-    if (pendingIndex < 0) {
-      throw new GameError('INVALID_FINAL_STATE', 409, 'Fase final sin categorías pendientes');
-    }
-    categoryId = categories[pendingIndex];
-  } else {
-    boardPosition = nextRingPosition(player.boardPosition, diceValue);
-    const tile = tileAt(boardPosition, categories);
-    categoryId = tile.categoryId;
-    const categoryIndex = categories.indexOf(categoryId);
-    isWedge = tile.isWedge && categoryIndex >= 0 && !hasWedge(player.wedgesMask, categoryIndex);
-  }
-
-  const usedHashes = await getUsedHashes(game.id);
-  const selected = await selectQuestion(game, categoryId, usedHashes);
-
-  const deadlineAt = new Date(Date.now() + game.turnTimeSec * 1000);
   const turnCount = await prisma.gameTurn.count({ where: { gameId: game.id } });
   const now = new Date();
-
-  const questionUsed = await prisma.questionUsed.create({
-    data: {
-      gameId: game.id,
-      provider: selected.question.provider,
-      providerQuestionId: selected.question.providerQuestionId,
-      normalizedHash: selected.question.normalizedHash,
-      category: selected.question.category,
-      difficulty: selected.question.difficulty,
-      prompt: selected.question.prompt,
-      correctAnswer: selected.question.correctAnswer,
-      correctOptionIndex: selected.correctOptionIndex,
-      optionsJson: selected.question.options,
-      translatedPrompt: selected.translation.translated ? selected.translation.prompt : null,
-      translatedOptionsJson: selected.translation.translated
-        ? selected.translation.options
-        : Prisma.JsonNull,
-      language: selected.translation.language,
-      rawPayloadJson: selected.question.rawPayload as object | undefined,
-    },
-  });
-
   const turn = await prisma.gameTurn.create({
     data: {
       gameId: game.id,
       playerId: player.id,
       turnNumber: turnCount + 1,
-      phase: isCenter ? 'CENTER_QUESTION' : 'QUESTION',
+      phase: isCenter ? 'CENTER_QUESTION' : 'TURN_MOVE',
       diceValue,
-      category: categoryId,
-      isWedge,
+      category: null,
+      isWedge: false,
       isCenter,
-      questionId: questionUsed.id,
       startedAt: now,
-      deadlineAt,
     },
   });
+  if (isCenter) {
+    const pendingIndex = firstSetBit(player.finalPendingMask & allWedges);
+    if (pendingIndex < 0) {
+      throw new GameError('INVALID_FINAL_STATE', 409, 'Fase final sin categorías pendientes');
+    }
+    await activateQuestion(
+      io,
+      game,
+      player,
+      turn,
+      categories[pendingIndex],
+      CENTER_POSITION,
+      true,
+      false,
+    );
+    return;
+  }
 
-  await prisma.gamePlayer.update({
-    where: { id: player.id },
-    data: { boardPosition },
-  });
   await prisma.game.update({
     where: { code: key },
-    data: {
-      phase: isCenter ? 'CENTER_QUESTION' : 'QUESTION',
-      currentQuestionId: questionUsed.id,
-      stateVersion: { increment: 1 },
-    },
+    data: { phase: 'TURN_MOVE', currentQuestionId: null, stateVersion: { increment: 1 } },
   });
-  setLastResult(key, null);
+  await broadcastGameState(io, key);
+}
 
-  const state = (await getGameState(key))!;
-  io.to(`game:${key}`).emit('game:state', state);
-
-  const privateQuestion: PrivateQuestionView & { diceValue: number; boardPosition: number } = {
-    ...toPrivateQuestion(turn, questionUsed, isWedge, isCenter),
-    timeSec: game.turnTimeSec,
-    diceValue,
-    boardPosition,
-  };
-  emitToUser(io, key, player.userId, 'game:question', privateQuestion);
-  scheduleTimeout(io, key, deadlineAt);
+/** Valida y aplica la casilla elegida tras tirar el dado. */
+export async function moveTurn(
+  io: SocketIOServer,
+  code: string,
+  userId: string,
+  position: number,
+): Promise<void> {
+  const key = code.toUpperCase();
+  const game = await prisma.game.findUnique({ where: { code: key }, include: { players: true } });
+  if (!game) throw new GameError('GAME_NOT_FOUND', 404, 'Partida no encontrada');
+  if (game.status !== 'ACTIVE' || game.phase !== 'TURN_MOVE') {
+    throw new GameError('NOT_MOVE_PHASE', 409, 'No hay un movimiento pendiente');
+  }
+  const player = game.players.find((item) => item.userId === userId);
+  if (!player || player.id !== game.currentTurnPlayerId) {
+    throw new GameError('NOT_YOUR_TURN', 403, 'No es tu turno');
+  }
+  const turn = await prisma.gameTurn.findFirst({
+    where: { gameId: game.id, playerId: player.id, phase: 'TURN_MOVE', result: null },
+    orderBy: { turnNumber: 'desc' },
+  });
+  if (!turn?.diceValue) throw new GameError('NO_DICE_ROLL', 409, 'Tira el dado primero');
+  const categories = activeCategories(game);
+  const option = reachableMoves(player.boardPosition, turn.diceValue, categories)
+    .find((candidate) => candidate.position === position);
+  if (!option) throw new GameError('INVALID_MOVE', 400, 'La casilla elegida no es alcanzable');
+  if (
+    option.tile.isCenter &&
+    (player.wedgesMask & ((1 << categories.length) - 1)) !== (1 << categories.length) - 1
+  ) {
+    throw new GameError('CENTER_LOCKED', 403, 'Necesitas todos los quesitos para entrar en la central');
+  }
+  const categoryIndex = categories.indexOf(option.tile.categoryId);
+  const isWedge =
+    option.tile.isWedge &&
+    categoryIndex >= 0 &&
+    !hasWedge(player.wedgesMask, categoryIndex);
+  await activateQuestion(
+    io,
+    game,
+    player,
+    turn,
+    option.tile.categoryId,
+    option.position,
+    Boolean(option.tile.isCenter),
+    isWedge,
+  );
 }
 
 /** Responder a la pregunta activa (solo jugador en turno). */
@@ -570,7 +649,7 @@ export async function sendActiveQuestionToUser(
   scheduleTimeout(io, code, live.turn.deadlineAt!);
 }
 
-/** Marca la desconexión y, si el jugador debía tirar el dado, pasa el turno. */
+/** Marca la desconexión y pasa el turno si el jugador estaba tirando o eligiendo casilla. */
 export async function handlePlayerDisconnected(
   io: SocketIOServer,
   code: string,
@@ -584,7 +663,12 @@ export async function handlePlayerDisconnected(
     where: { code: key },
     include: { players: true },
   });
-  if (!game || game.status !== 'ACTIVE' || game.pausedAt || game.phase !== 'TURN_ROLL') return;
+  if (
+    !game ||
+    game.status !== 'ACTIVE' ||
+    game.pausedAt ||
+    (game.phase !== 'TURN_ROLL' && game.phase !== 'TURN_MOVE')
+  ) return;
 
   const disconnected = game.players.find((p) => p.userId === userId);
   if (!disconnected || game.currentTurnPlayerId !== disconnected.id) return;

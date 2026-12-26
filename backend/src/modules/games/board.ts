@@ -1,16 +1,23 @@
 import { CATEGORIES, CATEGORY_IDS } from '../questions/categories.js';
 
-/** Posiciones 0..35 forman el anillo; 36 es la casilla central. */
+/** Posiciones 0..35 forman el anillo; después hay 6 radios de 2 casillas y la central. */
 export const RING_TILES = 36;
-export const CENTER_POSITION = RING_TILES;
+export const SPOKE_COUNT = 6;
+export const SPOKE_LENGTH = 2;
+export const SPOKE_BASE = RING_TILES;
+export const CENTER_POSITION = SPOKE_BASE + SPOKE_COUNT * SPOKE_LENGTH;
 const BAND_SIZE = 12;
+export const SPOKE_ENTRY_POSITIONS = [0, 6, 12, 18, 24, 30];
 
 export type BoardTile = {
   index: number;
   categoryIndex: number;
   categoryId: string;
   isWedge: boolean;
+  isRollAgain: boolean;
   band: number;
+  isSpoke?: boolean;
+  isCenter?: boolean;
 };
 
 /**
@@ -33,11 +40,112 @@ export function buildBoard(categoryIds: string[] = [...CATEGORY_IDS]): BoardTile
       categoryIndex,
       categoryId: categoryIds[categoryIndex],
       isWedge,
+      isRollAgain: index % 6 === 3,
       band,
     });
   }
 
   return tiles;
+}
+
+export type MoveOption = {
+  position: number;
+  path: number[];
+  tile: BoardTile;
+};
+
+export function spokePosition(spoke: number, distance: number): number {
+  return SPOKE_BASE + spoke * SPOKE_LENGTH + distance - 1;
+}
+
+function spokeFromPosition(position: number): { spoke: number; distance: number } | null {
+  if (position < SPOKE_BASE || position >= CENTER_POSITION) return null;
+  const offset = position - SPOKE_BASE;
+  return {
+    spoke: Math.floor(offset / SPOKE_LENGTH),
+    distance: (offset % SPOKE_LENGTH) + 1,
+  };
+}
+
+export function boardTileAt(position: number, categoryIds: string[] = [...CATEGORY_IDS]): BoardTile {
+  if (position === CENTER_POSITION) {
+    return {
+      index: position,
+      categoryIndex: -1,
+      categoryId: categoryIds[0],
+      isWedge: false,
+      isRollAgain: false,
+      band: -1,
+      isCenter: true,
+    };
+  }
+  const spoke = spokeFromPosition(position);
+  if (spoke) {
+    const categoryIndex = spoke.spoke % categoryIds.length;
+    return {
+      index: position,
+      categoryIndex,
+      categoryId: categoryIds[categoryIndex],
+      isWedge: false,
+      isRollAgain: false,
+      band: -1,
+      isSpoke: true,
+    };
+  }
+  return tileAt(position, categoryIds);
+}
+
+function neighbors(position: number): number[] {
+  if (position === CENTER_POSITION) return [];
+  const spoke = spokeFromPosition(position);
+  if (spoke) {
+    if (spoke.distance < SPOKE_LENGTH) {
+      return [
+        spokePosition(spoke.spoke, spoke.distance + 1),
+        spoke.distance === 1
+          ? SPOKE_ENTRY_POSITIONS[spoke.spoke]
+          : spokePosition(spoke.spoke, spoke.distance - 1),
+      ];
+    }
+    return [CENTER_POSITION, spokePosition(spoke.spoke, spoke.distance - 1)];
+  }
+  const result = [
+    nextRingPosition(position, 1),
+    nextRingPosition(position, -1),
+  ];
+  const spokeIndex = SPOKE_ENTRY_POSITIONS.indexOf(position);
+  if (spokeIndex >= 0) result.push(spokePosition(spokeIndex, 1));
+  return result;
+}
+
+/** Devuelve destinos alcanzables con el dado, evitando deshacer el último paso. */
+export function reachableMoves(
+  position: number,
+  steps: number,
+  categoryIds: string[] = [...CATEGORY_IDS],
+): MoveOption[] {
+  type Path = number[];
+  let paths: Path[] = [[position]];
+  for (let step = 0; step < steps; step += 1) {
+    const nextPaths: Path[] = [];
+    for (const path of paths) {
+      for (const next of neighbors(path[path.length - 1])) {
+        if (path.length > 1 && next === path[path.length - 2]) continue;
+        nextPaths.push([...path, next]);
+      }
+    }
+    paths = nextPaths;
+  }
+  const unique = new Map<number, Path>();
+  for (const path of paths) {
+    const destination = path[path.length - 1];
+    if (!unique.has(destination)) unique.set(destination, path);
+  }
+  return [...unique.entries()].map(([destination, path]) => ({
+    position: destination,
+    path: path.slice(1),
+    tile: boardTileAt(destination, categoryIds),
+  }));
 }
 
 export function tileAt(position: number, categoryIds?: string[]): BoardTile {

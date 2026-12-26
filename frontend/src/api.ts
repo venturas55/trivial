@@ -129,6 +129,7 @@ export type AnswerFeedback = {
   winner: boolean;
   wedgesMask: number;
   finalPendingMask: number;
+  rollAgain: boolean;
 };
 
 export type PublicTurnState = {
@@ -139,6 +140,14 @@ export type PublicTurnState = {
   category: string | null;
   deadlineAt: string | null;
   question: PublicQuestionView | null;
+  moveOptions: Array<{
+    position: number;
+    path: number[];
+    category: string;
+    isWedge: boolean;
+    isRollAgain: boolean;
+    isCenter: boolean;
+  }>;
 };
 
 export type PublicAnswerResult = {
@@ -150,6 +159,7 @@ export type PublicAnswerResult = {
   earnedWedge: boolean;
   clearedCenterCategory: string | null;
   winner: boolean;
+  rollAgain: boolean;
   at: string;
 };
 

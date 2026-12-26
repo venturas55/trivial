@@ -14,7 +14,7 @@ Aplicación web multijugador inspirada en Trivial Pursuit (proyecto en desarroll
 
 ## Requisitos
 - Docker + Docker Compose
-- Node.js 20+ (solo si se ejecuta fuera de Docker)
+- Node.js 22+ (solo si se ejecuta fuera de Docker)
 
 ## Configuración
 1. Copiar variables de entorno:

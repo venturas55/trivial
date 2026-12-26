@@ -162,6 +162,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Fase 6 en curso: `/api/me` devuelve `categoryStats`, porcentaje de acierto, tiempo medio y pregunta más fallada; la pantalla inicial y `/profile` muestran el resumen, categorías, curiosidades e historial reciente con victorias. `gamesPlayed` ya no se duplica al responder la primera pregunta.
 - Preparación Fase 7: `.github/workflows/ci.yml` ejecuta instalación reproducible, Prisma generate, typecheck, tests y builds sin requerir despliegue ni secretos.
 - Preparación VPS: `compose.vps.yaml`, `.dockerignore`, `infra/nginx/trivial.conf`, `infra/scripts/backup-mariadb.sh` y `docs/despliegue-vps.md`; producción rechaza secretos, URLs y OAuth inseguros al arrancar.
+- Runtime de producción fijado en Node 22 Alpine porque las dependencias actuales de Google requieren Node 22 o superior.
 - Modificación previa no relacionada detectada y conservada: `OPENTDB_BASE_URL` en `backend/src/config/env.ts`.
 - **Decisión de despliegue (2026-12-26):** el usuario aún no ha dado dirección de VPS; no se ha desplegado nada. Se sigue Opción A (terminar juego y verificar en local/LAN antes de preparar despliegue HTTPS).
 - **Bloqueos:** Docker no instalado en esta máquina; Google OAuth sin credenciales; repo `venturas55/trivial` pendiente de creación en GitHub (PAT sin permiso `repo`, SSH OK).

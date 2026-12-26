@@ -18,16 +18,17 @@ validado una consulta real. Queda ejecutar una partida con MariaDB/Docker.
   - `3`/`4`: renueva el token.
   - `5`: espera y reintenta.
   - resto no válido: error explícito.
+- Tests con `fetch` simulado para token, `encode`, `response_code=1` y renovación
+  ante `response_code=4`.
 - Selector de proveedor de la partida ya dirige `OPENTDB` al adaptador.
 
 ## Pendiente
 
-- Verificar rate limit/backoff con mocks de `fetch`.
 - Confirmar partida completa con proveedor OpenTDB en Docker y dos clientes.
 - Revisar reconexión durante una pregunta activa en la prueba manual multi-cliente.
 
 ## Verificación local
 
-- `npm test`: 17/17.
+- `npm test`: 19/19.
 - `npm run typecheck`: correcto.
 - Docker y MariaDB no se pueden ejecutar en este equipo porque Docker no está instalado.

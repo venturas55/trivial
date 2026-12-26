@@ -130,7 +130,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 | 2 — Auth y usuarios | ✅ Completada | Google OIDC validado, sesiones, perfil y protección API |
 | 3 — Partidas y lobby | ✅ Completada | REST, Socket.IO, presencia, QR y lobby |
 | 4 — Motor MVP + The Trivia API | ✅ Implementada; validación E2E pendiente | Motor, tablero, preguntas, traducción y tests |
-| 5 — OpenTDB + robustez | 🟡 En curso | Adaptador integrado y 17 tests; falta Docker/proveedor real/reconexión manual |
+| 5 — OpenTDB + robustez | 🟡 En curso | Adaptador integrado, consulta real y 19 tests; falta Docker/reconexión manual |
 | 6 — Estadísticas e historial | ⬜ Pendiente | — |
 | 7 — Despliegue y hardening | ⬜ Pendiente | — |
 
@@ -158,7 +158,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Commits locales en `main`: `d9dcf16` (Fase 1), `fd6a89e` (esquema + migración inicial), `1cac57b` (Fase 2), `e51d00d` (Fase 3), `d2d797b` (Fase 4).
 - Fase 4 está en `d2d797b` y sus verificaciones previas fueron correctas: Prisma, build/typecheck, 15/15 tests, consulta real a The Trivia API y smoke HTTP/Socket.IO sin DB.
 - Fase 5 en el árbol de trabajo: `backend/src/modules/questions/providers/opentdb.ts`, conexión en `service.ts`, `backend/tests/opentdb.test.ts` y `docs/fase-5-opentdb.md`.
-- Verificación actual de Fase 5: `npm test` 17/17, `npm run typecheck`, builds backend/frontend y consulta real OpenTDB (2 preguntas de ciencia, 4 opciones) correctos.
+- Verificación actual de Fase 5: `npm test` 19/19, `npm run typecheck`, builds backend/frontend y consulta real OpenTDB (2 preguntas de ciencia, 4 opciones) correctos.
 - Modificación previa no relacionada detectada y conservada: `OPENTDB_BASE_URL` en `backend/src/config/env.ts`.
 - **Decisión de despliegue (2026-12-26):** el usuario aún no ha dado dirección de VPS; no se ha desplegado nada. Se sigue Opción A (terminar juego y verificar en local/LAN antes de preparar despliegue HTTPS).
 - **Bloqueos:** Docker no instalado en esta máquina; Google OAuth sin credenciales; repo `venturas55/trivial` pendiente de creación en GitHub (PAT sin permiso `repo`, SSH OK).

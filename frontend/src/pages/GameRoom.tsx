@@ -161,7 +161,10 @@ export function GameRoom({ mode }: Props) {
         <div className="card">
           <h1>Acceso requerido</h1>
           <p className="subtitle">Inicia sesión con Google para entrar en la partida.</p>
-          <a className="btn btn-primary" href={`${API_URL}/api/auth/google`}>
+          <a
+            className="btn btn-primary"
+            href={`${API_URL}/api/auth/google?returnTo=${encodeURIComponent(window.location.pathname)}`}
+          >
             Iniciar sesión con Google
           </a>
           <a className="btn btn-secondary" href="/">Volver al inicio</a>

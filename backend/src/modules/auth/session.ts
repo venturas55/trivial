@@ -5,6 +5,7 @@ import { env } from '../../config/env.js';
 
 export const SESSION_COOKIE = 'trivial_session';
 export const OAUTH_STATE_COOKIE = 'trivial_oauth_state';
+export const OAUTH_RETURN_COOKIE = 'trivial_oauth_return';
 
 export function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');

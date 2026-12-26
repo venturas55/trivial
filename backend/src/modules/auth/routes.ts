@@ -7,12 +7,14 @@ import {
   destroySession,
   generateRandomState,
   OAUTH_STATE_COOKIE,
+  OAUTH_RETURN_COOKIE,
 } from './session.js';
 
 type GoogleCallbackQuery = {
   code?: string;
   state?: string;
   error?: string;
+  returnTo?: string;
 };
 
 const googleClient = new OAuth2Client(
@@ -34,11 +36,18 @@ function cookieOptions() {
   };
 }
 
+function safeReturnPath(value: string | undefined): string | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
+    return null;
+  }
+  return value;
+}
+
 export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.get(
     '/api/auth/google',
     { config: authRateLimit },
-    async (_request, reply) => {
+    async (request, reply) => {
       if (!isGoogleOAuthEnabled) {
         return reply.code(503).send({
           error: 'GOOGLE_OAUTH_NOT_CONFIGURED',
@@ -51,6 +60,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         ...cookieOptions(),
         maxAge: 600,
       });
+      const returnTo = safeReturnPath((request.query as { returnTo?: string }).returnTo);
+      if (returnTo) {
+        reply.setCookie(OAUTH_RETURN_COOKIE, returnTo, {
+          ...cookieOptions(),
+          maxAge: 600,
+        });
+      }
 
       const authorizationUrl = googleClient.generateAuthUrl({
         access_type: 'online',
@@ -69,7 +85,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const { code, state, error } = request.query;
       const expectedState = request.cookies[OAUTH_STATE_COOKIE];
+      const returnTo = safeReturnPath(request.cookies[OAUTH_RETURN_COOKIE]);
       reply.clearCookie(OAUTH_STATE_COOKIE, { path: '/' });
+      reply.clearCookie(OAUTH_RETURN_COOKIE, { path: '/' });
 
       const redirectError = (reason: string) =>
         reply.redirect(`${env.FRONTEND_URL}/?auth_error=${encodeURIComponent(reason)}`);
@@ -122,7 +140,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
 
         await createSession(prisma, user.id, reply);
-        return reply.redirect(`${env.FRONTEND_URL}/?auth=ok`);
+        return reply.redirect(`${env.FRONTEND_URL}${returnTo ?? '/?auth=ok'}`);
       } catch (err) {
         request.log.warn(
           `Google OAuth callback failed: ${err instanceof Error ? err.message : 'unknown'}`,

@@ -7,9 +7,12 @@ import {
   gameAction,
   joinGame,
   updateGameConfig,
+  type AnswerFeedback,
   type GameConfigInput,
   type GameState,
+  type PrivateQuestionView,
 } from '../api';
+import { ActiveGame } from '../components/ActiveGame';
 import { useMe } from '../hooks/useMe';
 import { connectGameSocket } from '../realtime';
 
@@ -42,6 +45,8 @@ export function GameRoom({ mode }: Props) {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<GameConfigInput | null>(null);
   const [copied, setCopied] = useState(false);
+  const [question, setQuestion] = useState<PrivateQuestionView | null>(null);
+  const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
 
   const loadInitial = useCallback(async () => {
     if (!me) return;
@@ -69,15 +74,26 @@ export function GameRoom({ mode }: Props) {
 
   useEffect(() => {
     if (!me || !state || !state.players.some((p) => p.userId === me.user.id)) return;
-    const disconnect = connectGameSocket(
-      code,
-      (next) => {
+    const disconnect = connectGameSocket(code, {
+      onState: (next) => {
         setState(next);
         setDraft(configFromState(next));
+        if (next.phase === 'TURN_ROLL' || next.status === 'LOBBY') {
+          setQuestion(null);
+          setFeedback(null);
+        }
       },
-      (message) => setError(message),
-      setConnected,
-    );
+      onQuestion: (next) => {
+        setFeedback(null);
+        setQuestion(next);
+      },
+      onAnswerResult: (result) => {
+        setQuestion(null);
+        setFeedback(result);
+      },
+      onError: (message) => setError(message),
+      onConnection: setConnected,
+    });
     return disconnect;
     // Conectar una sola vez por código y usuario
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -181,212 +197,178 @@ export function GameRoom({ mode }: Props) {
 
         {error && <div className="notice bad-box">{error}</div>}
 
-        <div className="room-grid">
-          <section className="panel qr-panel">
-            <h2>{mode === 'host' ? 'Escanea para unirte' : 'Comparte el código'}</h2>
-            <div className="qr-box">
-              <QRCodeSVG value={joinUrl} size={mode === 'host' ? 210 : 160} bgColor="#ffffff" />
-            </div>
-            <p className="big-code">{state.code}</p>
-            <p className="muted small">Máximo {state.config.maxPlayers} jugadores</p>
-            <button className="btn btn-secondary" type="button" onClick={copyLink}>
-              {copied ? 'Enlace copiado' : 'Copiar enlace'}
-            </button>
-          </section>
-
-          <section className="panel players-panel">
-            <h2>Jugadores ({state.players.length}/{state.config.maxPlayers})</h2>
-            <div className="player-list">
-              {state.players.map((p) => (
-                <div
-                  key={p.id}
-                  className="player-row"
-                  style={{ borderLeftColor: p.color }}
-                >
-                  {p.avatarUrl ? (
-                    <img className="avatar" src={p.avatarUrl} alt="" />
-                  ) : (
-                    <div className="avatar avatar-fallback" style={{ background: p.color }}>
-                      {p.displayName.charAt(0).toUpperCase()}
-                    </div>
-                  )}
-                  <div className="player-info">
-                    <strong>
-                      {p.displayName} {p.isHost && <span className="crown" title="Anfitrión">★</span>}
-                    </strong>
-                    <span className="muted small">
-                      {p.isConnected ? 'En línea' : 'Desconectado'} · Quesitos: {countBits(p.wedgesMask)}/{state.config.targetWedges}
-                    </span>
-                  </div>
-                  {state.currentTurnPlayerId === p.id && state.status !== 'LOBBY' && (
-                    <span className="pill accent-pill">Turno</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {isHost && state.status === 'LOBBY' && draft && (
-            <section className="panel config-panel">
-              <h2>Configuración de la partida</h2>
-              <div className="config-grid">
-                <label>
-                  Tiempo por pregunta
-                  <select
-                    value={draft.turnTimeSec}
-                    onChange={(e) => setDraft({ ...draft, turnTimeSec: Number(e.target.value) })}
-                  >
-                    {[15, 20, 25, 30, 45, 60].map((v) => (
-                      <option key={v} value={v}>{v} s</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Dificultad
-                  <select
-                    value={draft.difficulty}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        difficulty: e.target.value as GameConfigInput['difficulty'],
-                      })
-                    }
-                  >
-                    <option value="RANDOM">Aleatoria</option>
-                    <option value="EASY">Fácil</option>
-                    <option value="MEDIUM">Media</option>
-                    <option value="HARD">Difícil</option>
-                  </select>
-                </label>
-                <label>
-                  API de preguntas
-                  <select
-                    value={draft.provider}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        provider: e.target.value as GameConfigInput['provider'],
-                      })
-                    }
-                  >
-                    <option value="THE_TRIVIA_API">The Trivia API</option>
-                    <option value="OPENTDB">Open Trivia DB</option>
-                  </select>
-                </label>
-                <label>
-                  Jugadores máximos
-                  <select
-                    value={draft.maxPlayers}
-                    onChange={(e) => setDraft({ ...draft, maxPlayers: Number(e.target.value) })}
-                  >
-                    {[2, 3, 4, 5, 6].map((v) => (
-                      <option key={v} value={v}>{v}</option>
-                    ))}
-                  </select>
-                </label>
+        {state.status === 'LOBBY' ? (
+          <div className="room-grid">
+            <section className="panel qr-panel">
+              <h2>{mode === 'host' ? 'Escanea para unirte' : 'Comparte el código'}</h2>
+              <div className="qr-box">
+                <QRCodeSVG value={joinUrl} size={mode === 'host' ? 210 : 160} bgColor="#ffffff" />
               </div>
-
-              <div className="category-picker">
-                <p className="muted small">Categorías activas (mín. 2, máx. 6)</p>
-                <div className="chips">
-                  {(info?.categories ?? state.config.categories).map((c) => {
-                    const active = draft.categories.includes(c.id);
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        className={`chip ${active ? 'chip-active' : ''}`}
-                        style={active ? { background: c.color } : undefined}
-                        onClick={() => toggleCategory(c.id)}
-                      >
-                        {c.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <button
-                className="btn btn-primary"
-                type="button"
-                disabled={busy}
-                onClick={handleSaveConfig}
-              >
-                Guardar configuración
+              <p className="big-code">{state.code}</p>
+              <p className="muted small">Máximo {state.config.maxPlayers} jugadores</p>
+              <button className="btn btn-secondary" type="button" onClick={copyLink}>
+                {copied ? 'Enlace copiado' : 'Copiar enlace'}
               </button>
+            </section>
 
-              <div className="host-controls">
+            <section className="panel players-panel">
+              <h2>Jugadores ({state.players.length}/{state.config.maxPlayers})</h2>
+              <div className="player-list">
+                {state.players.map((p) => (
+                  <div key={p.id} className="player-row" style={{ borderLeftColor: p.color }}>
+                    {p.avatarUrl ? (
+                      <img className="avatar" src={p.avatarUrl} alt="" />
+                    ) : (
+                      <div className="avatar avatar-fallback" style={{ background: p.color }}>
+                        {p.displayName.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="player-info">
+                      <strong>
+                        {p.displayName} {p.isHost && <span className="crown">★</span>}
+                      </strong>
+                      <span className="muted small">
+                        {p.isConnected ? 'En línea' : 'Desconectado'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {isHost && draft && (
+              <section className="panel config-panel">
+                <h2>Configuración de la partida</h2>
+                <div className="config-grid">
+                  <label>
+                    Tiempo por pregunta
+                    <select
+                      value={draft.turnTimeSec}
+                      onChange={(e) => setDraft({ ...draft, turnTimeSec: Number(e.target.value) })}
+                    >
+                      {[15, 20, 25, 30, 45, 60].map((v) => (
+                        <option key={v} value={v}>{v} s</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Dificultad
+                    <select
+                      value={draft.difficulty}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          difficulty: e.target.value as GameConfigInput['difficulty'],
+                        })
+                      }
+                    >
+                      <option value="RANDOM">Aleatoria</option>
+                      <option value="EASY">Fácil</option>
+                      <option value="MEDIUM">Media</option>
+                      <option value="HARD">Difícil</option>
+                    </select>
+                  </label>
+                  <label>
+                    API de preguntas
+                    <select
+                      value={draft.provider}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          provider: e.target.value as GameConfigInput['provider'],
+                        })
+                      }
+                    >
+                      <option value="THE_TRIVIA_API">The Trivia API</option>
+                      <option value="OPENTDB" disabled>Open Trivia DB (Fase 5)</option>
+                    </select>
+                  </label>
+                  <label>
+                    Jugadores máximos
+                    <select
+                      value={draft.maxPlayers}
+                      onChange={(e) => setDraft({ ...draft, maxPlayers: Number(e.target.value) })}
+                    >
+                      {[2, 3, 4, 5, 6].map((v) => (
+                        <option key={v} value={v}>{v}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="category-picker">
+                  <p className="muted small">Categorías activas (mín. 2, máx. 6)</p>
+                  <div className="chips">
+                    {(info?.categories ?? state.config.categories).map((c) => {
+                      const active = draft.categories.includes(c.id);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`chip ${active ? 'chip-active' : ''}`}
+                          style={active ? { background: c.color } : undefined}
+                          onClick={() => toggleCategory(c.id)}
+                        >
+                          {c.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <button
                   className="btn btn-primary"
                   type="button"
-                  disabled={busy || state.players.length < 2}
-                  onClick={() => handleAction('start')}
+                  disabled={busy}
+                  onClick={handleSaveConfig}
                 >
-                  Iniciar partida
+                  Guardar configuración
                 </button>
-              </div>
-            </section>
-          )}
 
-          {isHost && state.status !== 'LOBBY' && (
-            <section className="panel config-panel">
-              <h2>Control del anfitrión</h2>
-              <div className="host-controls">
-                {state.status === 'ACTIVE' && (
-                  <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => handleAction('pause')}>
-                    Pausar
+                <div className="host-controls">
+                  <button
+                    className="btn btn-primary"
+                    type="button"
+                    disabled={busy || state.players.length < 2}
+                    onClick={() => handleAction('start')}
+                  >
+                    Iniciar partida
                   </button>
-                )}
-                {state.status === 'PAUSED' && (
-                  <button className="btn btn-primary" type="button" disabled={busy} onClick={() => handleAction('resume')}>
-                    Reanudar
-                  </button>
-                )}
-                {state.status !== 'FINISHED' && (
-                  <button className="btn btn-danger" type="button" disabled={busy} onClick={() => handleAction('finish')}>
-                    Finalizar partida
-                  </button>
-                )}
-              </div>
-              {state.status === 'ACTIVE' && (
-                <p className="notice muted-box">
-                  Sala sincronizada. El tablero y las preguntas se activarán en la Fase 4.
-                </p>
-              )}
-            </section>
-          )}
+                </div>
+              </section>
+            )}
 
-          {!isHost && (
-            <section className="panel config-panel">
-              <h2>Resumen</h2>
-              <p>Fuente: {state.config.provider === 'THE_TRIVIA_API' ? 'The Trivia API' : 'Open Trivia DB'}</p>
-              <p>Dificultad: {state.config.difficulty}</p>
-              <p>Tiempo por pregunta: {state.config.turnTimeSec} s</p>
-              <p>Condición: {state.config.targetWedges} quesitos + preguntas centrales</p>
-              <div className="chips">
-                {state.config.categories.map((c) => (
-                  <span key={c.id} className="chip chip-static" style={{ background: c.color }}>
-                    {c.label}
-                  </span>
-                ))}
-              </div>
-              {state.status === 'ACTIVE' && (
-                <p className="notice muted-box">Espera tu turno. El juego llegará en la Fase 4.</p>
-              )}
-            </section>
-          )}
-        </div>
+            {!isHost && (
+              <section className="panel config-panel">
+                <h2>Resumen</h2>
+                <p>Fuente: {state.config.provider === 'THE_TRIVIA_API' ? 'The Trivia API' : 'Open Trivia DB'}</p>
+                <p>Dificultad: {state.config.difficulty}</p>
+                <p>Tiempo por pregunta: {state.config.turnTimeSec} s</p>
+                <p>Condición: {state.config.targetWedges} quesitos + preguntas centrales</p>
+                <div className="chips">
+                  {state.config.categories.map((c) => (
+                    <span key={c.id} className="chip chip-static" style={{ background: c.color }}>
+                      {c.label}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        ) : (
+          <ActiveGame
+            state={state}
+            meUserId={me.user.id}
+            isHost={isHost}
+            question={question}
+            feedback={feedback}
+            onFeedback={setFeedback}
+            onError={(message) => setError(message)}
+            onHostAction={handleAction}
+            busy={busy}
+          />
+        )}
       </div>
     </main>
   );
-}
-
-function countBits(mask: number): number {
-  let n = 0;
-  let v = mask;
-  while (v > 0) {
-    n += v & 1;
-    v >>= 1;
-  }
-  return n;
 }

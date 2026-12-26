@@ -89,6 +89,8 @@ model Game {
   stateVersion    Int           @default(0)
   currentTurnPlayerId String?
   currentQuestionId   String?
+  winnerPlayerId      String?
+  pausedAt            DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   startedAt       DateTime?
@@ -142,6 +144,8 @@ model GameTurn {
   phase         GamePhase
   diceValue     Int?
   category      String?
+  isWedge       Boolean     @default(false)
+  isCenter      Boolean     @default(false)
   questionId    String?
   result        AnswerResult?
   startedAt     DateTime    @default(now())
@@ -166,6 +170,7 @@ model QuestionUsed {
   difficulty         String
   prompt             String           @db.Text
   correctAnswer      String           @db.Text
+  correctOptionIndex Int              @default(0)
   optionsJson        Json
   translatedPrompt   String?          @db.Text
   translatedOptionsJson Json?

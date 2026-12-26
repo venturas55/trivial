@@ -23,11 +23,13 @@
 - `backend` (API + realtime): auth, partidas, salas/presencia, motor de juego, integración de preguntas, traducción, estadísticas.
 - `database` (MariaDB): usuarios, sesiones, partidas, jugadores, turnos, preguntas usadas, respuestas, caché de traducción, estadísticas.
 - `migrations`: servicio one-shot que ejecuta `prisma migrate deploy` antes de arrancar backend.
+- Proveedor de preguntas v1: The Trivia API; traducción backend con caché en BD y fallback a inglés.
 - `reverse proxy` (Nginx en VPS): HTTPS y enrutado.
 
 ### Comunicación
 - Frontend -> Backend: REST JSON (`/api/*`) para auth, configuración, salas e historial.
-- Frontend <-> Backend: Socket.IO sobre la misma cookie de sesión (`game:join`, `game:state`, `game:error`).
+- Frontend <-> Backend: Socket.IO sobre la misma cookie de sesión (`game:join`, `game:state`, `game:question`, `game:answer_result`, `game:roll`, `game:answer`, `game:error`).
+- Mismo origen: backend sirve `frontend/dist` (`static.ts`) y el proxy de Vite/Nginx reenvía `/api` y `/socket.io`; `VITE_API_URL` y `VITE_PUBLIC_URL` vacíos hacen que el QR use `window.location.origin`.
 - Backend -> APIs externas: The Trivia API / OpenTDB / proveedor de traducción (solo servidor).
 
 ### Principios de diseño
@@ -63,7 +65,8 @@ triv-ia-l/
 - Volumen persistente `database_data`.
 - Healthchecks: `database` y `backend` (`/health` consulta DB).
 - Orden de arranque: `database` (healthy) -> `migrations` (completado) -> `backend` (healthy) -> `frontend`.
-- `frontend` recibe `VITE_API_URL` y `VITE_PUBLIC_URL` en tiempo de build (QR accesible desde móvil).
+- `frontend` recibe `VITE_API_URL` y `VITE_PUBLIC_URL` en tiempo de build (vacíos = mismo origen); `nginx.conf` proxya `/api` y `/socket.io` a `backend:3000`.
+- `backend/Dockerfile` usa contexto de raíz y etapa `frontend-build` para servir la SPA en el mismo origen (`FRONTEND_DIST_DIR=/app/frontend/dist`), de modo que la TV y el QR por LAN funcionan en `http://<IP>:3000`.
 
 ## 6. Modelo de datos
 Esquema real en `backend/prisma/schema.prisma`:
@@ -71,7 +74,7 @@ Esquema real en `backend/prisma/schema.prisma`:
 - `Game` (code, hostUserId, status, phase, provider, difficulty, language, categoriesJson, winCondition, maxPlayers, targetWedges, turnTimeSec, currentTurnPlayerId, stateVersion, timestamps).
 - `GamePlayer` (displayName, avatarUrl, seatOrder, color, isHost, isConnected, lastSeenAt, boardPosition, wedgesMask, finalPendingMask, stats de partida).
 - `GameTurn`, `QuestionUsed`, `Answer`, `TranslationCache`.
-- Migraciones: `20260326100000_init`, `20260326110000_game_config`.
+- Migraciones: `20260326100000_init`, `20260326110000_game_config`, `20260326120000_game_runtime`.
 
 ## 7. APIs de preguntas (análisis inicial)
 ### The Trivia API (https://the-trivia-api.com/v2)
@@ -103,21 +106,21 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 
 ## 9. Mecánica de juego v1 (confirmada)
 - 2-6 jugadores, sala con código corto + QR, hasta 6 categorías activas (mín. 2).
-- Tablero circular tipo Trivial con casillas por categoría, 6 casillas de quesito y casilla central.
+- Tablero circular tipo Trivial con 36 casillas en el anillo + casilla central (`36`); 3 bandas de 12 con **3 casillas de quesito por categoría activa** (simplificación frente a las 6 clásicas, documentada en `docs/fase-4-motor-y-preguntas.md`).
 - Turno: tirar dado -> mover a casilla válida -> pregunta de la categoría de la casilla.
 - Acierto en casilla de quesito: gana el quesito de esa categoría si no lo tiene; pasa turno.
 - Fallo o tiempo agotado: pasa turno.
 - **Fase final (confirmada):** al completar los quesitos, el jugador debe caer en la **casilla central** y responder una pregunta de cada categoría. Si falla, pasa el turno; en su siguiente turno continúa respondiendo solo las categorías pendientes en la central (no reinicia quesitos).
 - **Victoria:** primer jugador que completa todos los quesitos + acierto de una pregunta de cada categoría en la central.
-- Desconexión: `isConnected=false`; reconexión con el mismo usuario recupera su estado; el turno activo requiere gracia/salto (Fase 5).
+- Desconexión: `isConnected=false`; si el jugador desconectado debía tirar el dado, el turno pasa al siguiente conectado; si se desconecta con pregunta activa, el temporizador sigue y al reconectar se le reenvía la pregunta.
 
 ## 10. Funcionalidades implementadas
 - Fase 1: bootstrap (Fastify, Vite, Docker, health, `/api/info`).
 - Fase 2: Prisma + MariaDB + migración inicial + servicio `migrations`; Google OAuth/OIDC validado en backend, sesión httpOnly hasheada, logout, `/api/me`, `PATCH /api/me`, `/api/me/history`; Helmet, CORS, rate limiting.
 - Fase 3: Socket.IO autenticado por cookie, salas `game:<CODE>`, presencia/reconexión, `stateVersion`; REST de partidas (crear, consultar, unirse, configurar, acciones start/pause/resume/finish); QR y lobby en `/host/:code` y `/play/:code`; configuración de tiempo, dificultad, proveedor, jugadores y categorías; 6 categorías canónicas; tests Vitest de esquemas.
+- Fase 4: tablero circular de 36 casillas + central, motor servidor (dado/movimiento/quesitos/fase central/victoria, timeout y pausa), The Trivia API con filtro real por categoría/dificultad y dedupe, traducción al vuelo con caché y fallback, vista TV y preguntas móvil con temporizador; 15 tests Vitest.
 
 ## 11. Funcionalidades pendientes
-- Fase 4: motor de turnos/dado/movimiento/quesitos/fase central, The Trivia API, traducción con caché, UI de tablero TV y preguntas móvil con temporizador.
 - Fase 5: OpenTDB (prefetch/cola/backoff) y robustez de reconexión en turno activo.
 - Fase 6: estadísticas avanzadas y curiosidades (jugador más rápido, mayor remontada, pregunta más difícil, categoría con más fallos).
 - Mejoras posteriores: animaciones/sonidos, ranking global, moderación de preguntas.
@@ -129,6 +132,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - 2026-03-26: regla de victoria confirmada (quesitos + 6 aciertos en central, progreso persistente entre turnos).
 - 2026-03-26: Prisma 6.6.0 fijado (Prisma 8 CLI dio `CLI.V7_FLAG` con `--datasource-provider`).
 - 2026-12-26: Google OAuth implementado con `google-auth-library` (verificación ID token), sesión en DB; credenciales pendientes de configurar por el usuario.
+- 2026-12-26: mismo origen para SPA + API + Socket.IO (backend sirve estáticos; proxies en Vite y Nginx) para que el QR funcione en LAN sin `localhost`; backend Dockerfile con contexto raíz.
 
 ## 13. Problemas conocidos / bloqueos
 - Docker no está instalado en esta máquina: no se puede ejecutar `docker compose up` ni aplicar migraciones a una BD real aquí.
@@ -137,20 +141,21 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Las dos APIs devuelven preguntas mayormente en inglés -> traducción backend en Fase 4.
 
 ## 14. Último estado de desarrollo
-- Commits locales en `main`: `d9dcf16` (Fase 1), `fd6a89e` (esquema + migración inicial), `1cac57b` (Fase 2).
-- **Fase 3 implementada, pendiente de commit** (`git status` con cambios en backend/frontend/docs/.env.example/compose.yaml):
-  - `backend/prisma/migrations/20260326110000_game_config`
-  - `backend/src/modules/questions/categories.ts`
-  - `backend/src/modules/games/{service,routes}.ts`, `backend/src/realtime/socket.ts`, `backend/src/modules/auth/session.ts` (helper `getUserBySessionToken`)
-  - `backend/src/index.ts` (Socket.IO + rutas de partidas + `/api/info` con categorías, versión `0.3.0`)
-  - `backend/tests/game-schemas.test.ts` (Vitest, 6 tests)
-  - `frontend/src/{api.ts,realtime.ts,App.tsx,styles.css,vite-env.d.ts}`, `frontend/src/hooks/useMe.ts`, `frontend/src/pages/{Home,GameRoom}.tsx`, `frontend/Dockerfile`
-  - `.env.example` (`VITE_PUBLIC_URL`), `compose.yaml`, `docs/fase-3-sala-y-tiempo-real.md`, `README.md`
-- Verificaciones Fase 3: `prisma validate/generate` OK, `npm run build` backend/frontend OK, `npm test` 6/6 OK, smoke backend sin DB (`/api/info` 200 con `realtime: socket.io` y categorías, `/api/games/ABCDEF` 401, handshake Socket.IO 200).
+- Commits locales en `main`: `d9dcf16` (Fase 1), `fd6a89e` (esquema + migración inicial), `1cac57b` (Fase 2), `e51d00d` (Fase 3).
+- **Fase 4 implementada, pendiente de commit**:
+  - Migración `20260326120000_game_runtime`.
+  - `backend/src/modules/games/{board,engine,errors,types}.ts`; `service.ts` y `routes.ts` ampliados; `realtime/socket.ts` con `game:roll`/`game:answer` y reenvío de pregunta activa al reconectar; `index.ts` versión `0.4.0`.
+  - `backend/src/modules/questions/{types,service,translator}.ts`, `providers/the-trivia-api.ts`, `categories.ts`.
+  - `backend/tests/{board,questions}.test.ts` (15 tests totales).
+  - `frontend/src/components/{Board,ActiveGame}.tsx`, `pages/GameRoom.tsx`, `api.ts`, `realtime.ts`, `styles.css`, `vite.config.ts`, `nginx.conf`.
+  - `backend/src/static.ts`, `backend/Dockerfile` (contexto raíz + build frontend), `.env.example`, `compose.yaml`, `README.md`, `docs/fase-4-motor-y-preguntas.md`.
+- Verificaciones Fase 4: `prisma validate/generate`, `npm run typecheck`, `npm run build` backend/frontend OK; `npm test` 15/15 OK; consulta real a The Trivia API (10/10 en categoría solicitada, 4 opciones); smoke backend sin DB (`/api/info` 200 `gameEngine: active`, `/`, `/play/ABCDEF` y assets 200, `/api/nope` 404, `/health` 503, Socket.IO 200).
+- **Decisión de despliegue (2026-12-26):** el usuario aún no ha dado dirección de VPS; no se ha desplegado nada. Se sigue Opción A (terminar juego y verificar en local/LAN antes de preparar despliegue HTTPS).
+- **Bloqueos:** Docker no instalado en esta máquina; Google OAuth sin credenciales; repo `venturas55/trivial` pendiente de creación en GitHub (PAT sin permiso `repo`, SSH OK).
 
 ## 15. Próximos pasos
-1. Commit de Fase 3; cuando el usuario cree el repo `trivial` en GitHub: `git push -u origin main`.
-2. Verificar Fase 2-3 con Docker y credenciales Google (migración, login real, crear/unir jugadores en dos navegadores).
-3. Fase 4: motor de juego + The Trivia API + traducción/caché + tablero TV y preguntas móvil.
-4. Fase 5: OpenTDB + robustez/reconexión de turno activo.
-5. Fase 6: estadísticas avanzadas/curiosas.
+1. Commit de Fase 4; cuando el usuario cree el repo `trivial` en GitHub: `git push -u origin main`.
+2. Verificar Fase 2-4 con Docker y credenciales Google (migraciones, login real, partida de 2 dispositivos en LAN abriendo la TV en `http://<IP>:3000` con `VITE_API_URL`/`VITE_PUBLIC_URL` vacíos).
+3. Fase 5: OpenTDB (prefetch/cola/backoff) + robustez de reconexión en turno activo.
+4. Fase 6: estadísticas avanzadas/curiosas.
+5. Fase posterior: preparar infraestructura de producción (Nginx + Certbot, mismo origen para `/api` y `/socket.io`, publicación limitada de puertos) cuando el usuario facilite VPS/dominio.

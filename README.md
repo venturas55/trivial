@@ -4,7 +4,7 @@ Aplicación web multijugador inspirada en Trivial Pursuit (proyecto en desarroll
 
 - **Slug:** `trivial`
 - **Dominio previsto:** `trivial.guardiandelfaro.es`
-- **Estado:** Fase 3 (datos, autenticación Google y sala en tiempo real)
+- **Estado:** Fase 4 (motor de juego, The Trivia API, traducción y tablero)
 
 ## Stack (v1)
 - Backend: Node.js + TypeScript + Fastify + Socket.IO
@@ -35,10 +35,16 @@ docker compose logs -f
 ```
 
 Servicios:
-- Frontend: http://localhost:5173
+- Aplicación completa (frontend + API + Socket.IO en el mismo origen): http://localhost:3000
+- Frontend independiente con proxy a la API: http://localhost:5173
 - Backend health: http://localhost:3000/health
 - Migraciones: `migrations` ejecuta `prisma migrate deploy` antes de arrancar backend
 - MariaDB: interno (no expuesto públicamente en despliegue)
+
+### Prueba en móvil por LAN
+1. Abrir la pantalla del anfitrión en `http://<IP-LAN>:3000` (mismo origen que la API; dejar `VITE_API_URL` y `VITE_PUBLIC_URL` vacíos en `.env`).
+2. Registrar `http://<IP-LAN>:3000/api/auth/google/callback` como URI autorizado en Google Cloud Console y ajustar `GOOGLE_CALLBACK_URL` y `FRONTEND_URL` a `http://<IP-LAN>:3000`.
+3. Escanear el QR desde el móvil en la misma red: apunta a `http://<IP-LAN>:3000/play/<CODE>`.
 
 ## Migraciones
 ```bash
@@ -77,10 +83,15 @@ Variables necesarias en `.env`:
 Pasos de configuración en Google Cloud Console: ver `docs/fase-2-datos-y-auth.md`.
 La validación del ID token se realiza en backend (emisor, audiencia, firma y caducidad). No incluir credenciales en el repositorio.
 
-## Traducción de preguntas
-La traducción se realizará en backend con caché y fallback a inglés.
-- `TRANSLATION_PROVIDER=none|libretranslate|deepl`
-- `LIBRETRANSLATE_URL` para instancia self-hosted (recomendado)
+## Preguntas y traducción
+- Proveedor activo en Fase 4: **The Trivia API** (sin clave, filtrado por categoría y dificultad, dedupe por partida).
+- Open Trivia DB: Fase 5.
+- Traducción al momento en backend con caché en BD y fallback a inglés:
+  - `TRANSLATION_PROVIDER=none|libretranslate|deepl`
+  - `TRANSLATION_TARGET_LANG=es`
+  - `LIBRETRANSLATE_URL` (self-hosted) y `TRANSLATION_API_KEY` (opcional en LibreTranslate, obligatoria en DeepL).
+
+Ver `docs/fase-4-motor-y-preguntas.md` para reglas del motor y tablero.
 
 ## Estructura
 Ver `MEMORY.md` para arquitectura, decisiones y estado real del proyecto.

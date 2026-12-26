@@ -10,16 +10,10 @@ import {
   allCategoriesMask,
   type CategoryId,
 } from '../questions/categories.js';
+import type { PublicAnswerResult, PublicTurnState } from './types.js';
 
-export class GameError extends Error {
-  constructor(
-    public readonly code: string,
-    public readonly httpStatus: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { GameError } from './errors.js';
+import { GameError } from './errors.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -91,8 +85,12 @@ export type PublicGameState = {
   stateVersion: number;
   hostUserId: string;
   currentTurnPlayerId: string | null;
+  winnerPlayerId: string | null;
+  pausedAt: string | null;
   startedAt: string | null;
   endedAt: string | null;
+  currentTurn: PublicTurnState | null;
+  lastResult: PublicAnswerResult | null;
   config: {
     provider: QuestionProvider;
     difficulty: Difficulty;
@@ -119,9 +117,30 @@ function readCategories(game: Game): CategoryId[] {
 }
 
 export function serializeGame(
-  game: Game & { players: Array<import('@prisma/client').GamePlayer> },
+  game: Game & {
+    players: Array<import('@prisma/client').GamePlayer>;
+    turns?: Array<import('@prisma/client').GameTurn>;
+  },
+  extras?: {
+    currentTurn?: PublicTurnState | null;
+    lastResult?: PublicAnswerResult | null;
+  },
 ): PublicGameState {
   const categories = readCategories(game);
+  const activeTurn = game.turns?.[0] ?? null;
+  const question =
+    activeTurn?.questionId && activeTurn.deadlineAt && activeTurn.result === null
+      ? {
+          id: activeTurn.questionId,
+          category: activeTurn.category ?? categories[0],
+          optionCount: 4,
+          deadlineAt: activeTurn.deadlineAt.toISOString(),
+          timeSec: game.turnTimeSec,
+          isWedge: activeTurn.isWedge,
+          isCenter: activeTurn.isCenter,
+        }
+      : null;
+
   return {
     code: game.code,
     status: game.status,
@@ -129,8 +148,22 @@ export function serializeGame(
     stateVersion: game.stateVersion,
     hostUserId: game.hostUserId,
     currentTurnPlayerId: game.currentTurnPlayerId,
+    winnerPlayerId: game.winnerPlayerId,
+    pausedAt: game.pausedAt?.toISOString() ?? null,
     startedAt: game.startedAt?.toISOString() ?? null,
     endedAt: game.endedAt?.toISOString() ?? null,
+    currentTurn: extras?.currentTurn ?? (activeTurn
+      ? {
+          id: activeTurn.id,
+          turnNumber: activeTurn.turnNumber,
+          playerId: activeTurn.playerId,
+          diceValue: activeTurn.diceValue,
+          category: activeTurn.category,
+          deadlineAt: activeTurn.deadlineAt?.toISOString() ?? null,
+          question,
+        }
+      : null),
+    lastResult: extras?.lastResult ?? null,
     config: {
       provider: game.provider,
       difficulty: game.difficulty,
@@ -164,14 +197,29 @@ export function serializeGame(
   };
 }
 
-const stateInclude = { players: true } as const;
+const stateInclude = {
+  players: true,
+  turns: { orderBy: { turnNumber: 'desc' as const }, take: 1 },
+} as const;
+
+const lastResults = new Map<string, PublicAnswerResult>();
+
+export function setLastResult(code: string, result: PublicAnswerResult | null): void {
+  const key = code.toUpperCase();
+  if (result) lastResults.set(key, result);
+  else lastResults.delete(key);
+}
+
+export function getLastResult(code: string): PublicAnswerResult | null {
+  return lastResults.get(code.toUpperCase()) ?? null;
+}
 
 export async function getGameState(code: string): Promise<PublicGameState | null> {
   const game = await prisma.game.findUnique({
     where: { code: code.toUpperCase() },
     include: stateInclude,
   });
-  return game ? serializeGame(game) : null;
+  return game ? serializeGame(game, { lastResult: getLastResult(game.code) }) : null;
 }
 
 async function bumpVersion(code: string): Promise<void> {

@@ -1,6 +1,7 @@
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+// Vacío = mismo origen (/api y /socket.io servidos por el backend o proxy inverso).
+export const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 export const PUBLIC_URL = (
-  import.meta.env.VITE_PUBLIC_URL ?? window.location.origin
+  import.meta.env.VITE_PUBLIC_URL || window.location.origin
 ).replace(/\/$/, '');
 
 export type HealthResponse = {
@@ -64,6 +65,60 @@ export type GamePlayerState = {
   bestStreak: number;
 };
 
+export type PublicQuestionView = {
+  id: string;
+  category: string;
+  optionCount: number;
+  deadlineAt: string;
+  timeSec: number;
+  isWedge: boolean;
+  isCenter: boolean;
+};
+
+export type PrivateQuestionView = PublicQuestionView & {
+  prompt: string;
+  options: string[];
+  language: string;
+  translated: boolean;
+  diceValue?: number;
+  boardPosition?: number;
+};
+
+export type AnswerFeedback = {
+  questionId: string;
+  result: 'CORRECT' | 'INCORRECT' | 'TIMEOUT';
+  correctOptionIndex: number | null;
+  correctAnswer: string | null;
+  responseMs: number | null;
+  earnedWedge: boolean;
+  clearedCenterCategory: string | null;
+  winner: boolean;
+  wedgesMask: number;
+  finalPendingMask: number;
+};
+
+export type PublicTurnState = {
+  id: string;
+  turnNumber: number;
+  playerId: string;
+  diceValue: number | null;
+  category: string | null;
+  deadlineAt: string | null;
+  question: PublicQuestionView | null;
+};
+
+export type PublicAnswerResult = {
+  playerId: string;
+  category: string;
+  result: 'CORRECT' | 'INCORRECT' | 'TIMEOUT';
+  correctOptionIndex: number | null;
+  responseMs: number | null;
+  earnedWedge: boolean;
+  clearedCenterCategory: string | null;
+  winner: boolean;
+  at: string;
+};
+
 export type GameState = {
   code: string;
   status: 'LOBBY' | 'ACTIVE' | 'PAUSED' | 'FINISHED' | 'CANCELLED';
@@ -71,6 +126,10 @@ export type GameState = {
   stateVersion: number;
   hostUserId: string;
   currentTurnPlayerId: string | null;
+  winnerPlayerId: string | null;
+  pausedAt: string | null;
+  currentTurn: PublicTurnState | null;
+  lastResult: PublicAnswerResult | null;
   startedAt: string | null;
   endedAt: string | null;
   config: {

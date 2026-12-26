@@ -8,6 +8,12 @@ import {
   SESSION_COOKIE,
 } from '../modules/auth/session.js';
 import {
+  handlePlayerDisconnected,
+  rollTurn,
+  sendActiveQuestionToUser,
+  submitAnswer,
+} from '../modules/games/engine.js';
+import {
   GameError,
   broadcastGameState,
   getGameState,
@@ -85,12 +91,43 @@ export function createRealtime(app: FastifyInstance): SocketIOServer {
         const state = (await getGameState(code))!;
         ack?.({ ok: true, state });
         await broadcastGameState(io, code);
+        await sendActiveQuestionToUser(io, code, user.id);
       } catch (err) {
         const payload = errorPayload(err);
         ack?.({ ok: false, ...payload });
         socket.emit('game:error', payload);
       }
     });
+
+    socket.on('game:roll', async (_payload: unknown, ack?: Ack) => {
+      if (!joinedCode) return;
+      try {
+        await rollTurn(io, joinedCode, user.id);
+        ack?.({ ok: true });
+      } catch (err) {
+        const payload = errorPayload(err);
+        ack?.({ ok: false, ...payload });
+        socket.emit('game:error', payload);
+      }
+    });
+
+    socket.on(
+      'game:answer',
+      async (payload: { questionId?: string; optionIndex?: number }, ack?: Ack) => {
+        if (!joinedCode) return;
+        try {
+          await submitAnswer(io, joinedCode, user.id, {
+            questionId: payload?.questionId ?? '',
+            optionIndex: Number(payload?.optionIndex),
+          });
+          ack?.({ ok: true });
+        } catch (err) {
+          const payload = errorPayload(err);
+          ack?.({ ok: false, ...payload });
+          socket.emit('game:error', payload);
+        }
+      },
+    );
 
     socket.on('disconnect', async () => {
       if (!joinedCode) return;
@@ -101,7 +138,7 @@ export function createRealtime(app: FastifyInstance): SocketIOServer {
           )
         : false;
       if (!stillConnected) {
-        await setPlayerConnection(joinedCode, user.id, false, io).catch(() => undefined);
+        await handlePlayerDisconnected(io, joinedCode, user.id).catch(() => undefined);
       }
     });
   });

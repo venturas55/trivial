@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import type { Server as SocketIOServer } from 'socket.io';
+import { z } from 'zod';
 import { prisma } from '../../db/prisma.js';
 import { requireAuth } from '../auth/guard.js';
+import { handleHostAction, rollTurn, submitAnswer } from './engine.js';
 import {
   GameError,
-  applyHostAction,
   createGame,
   gameActionSchema,
   gameConfigSchema,
@@ -125,12 +126,42 @@ export async function gameRoutes(
         return reply.code(400).send({ error: 'VALIDATION_ERROR' });
       }
       try {
-        return await applyHostAction(
+        return await handleHostAction(
+          io,
           request.params.code,
           request.user!.id,
           parsed.data.action,
-          io,
         );
+      } catch (err) {
+        return sendError(reply, err);
+      }
+    },
+  );
+
+  app.post<{ Params: CodeParams }>(
+    '/api/games/:code/roll',
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      try {
+        await rollTurn(io, request.params.code, request.user!.id);
+        return (await getGameState(request.params.code)) ?? {};
+      } catch (err) {
+        return sendError(reply, err);
+      }
+    },
+  );
+
+  app.post<{ Params: CodeParams }>(
+    '/api/games/:code/answer',
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      const parsed = z
+        .object({ questionId: z.string().min(1), optionIndex: z.number().int().min(0).max(3) })
+        .safeParse(request.body);
+      if (!parsed.success) return reply.code(400).send({ error: 'VALIDATION_ERROR' });
+      try {
+        await submitAnswer(io, request.params.code, request.user!.id, parsed.data);
+        return (await getGameState(request.params.code)) ?? {};
       } catch (err) {
         return sendError(reply, err);
       }

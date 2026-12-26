@@ -20,8 +20,11 @@ const envSchema = z.object({
     .default('http://localhost:3000/api/auth/google/callback'),
   GOOGLE_OAUTH_ENABLED: z.enum(['true', 'false']).default('false'),
 
-  TRANSLATION_PROVIDER: z.string().default('none'),
+  TRANSLATION_PROVIDER: z.enum(['none', 'libretranslate', 'deepl']).default('none'),
   TRANSLATION_TARGET_LANG: z.string().default('es'),
+  LIBRETRANSLATE_URL: z.string().default('http://localhost:5000'),
+  TRANSLATION_API_KEY: z.string().default(''),
+  FRONTEND_DIST_DIR: z.string().default('../frontend/dist'),
 });
 
 export const env = envSchema.parse(process.env);

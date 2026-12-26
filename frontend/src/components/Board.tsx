@@ -5,9 +5,9 @@ const CENTER = SIZE / 2;
 const OUTER_R = 278;
 const INNER_R = 178;
 const TILES = 36;
-const SPOKE_BASE = 36;
+const SPOKE_BASE = 37;
 const SPOKE_LENGTH = 2;
-const CENTER_POSITION = 48;
+const CENTER_POSITION = 36;
 const SPOKE_ENTRIES = [0, 6, 12, 18, 24, 30];
 
 function polar(radius: number, angleDeg: number): { x: number; y: number } {
@@ -73,7 +73,7 @@ function tokenPosition(player: GamePlayerState, peers: GamePlayerState[]): { x: 
     const p = polar(52, angle);
     return p;
   }
-  if (player.boardPosition >= SPOKE_BASE && player.boardPosition < CENTER_POSITION) {
+  if (player.boardPosition >= SPOKE_BASE && player.boardPosition < SPOKE_BASE + 12) {
     const spoke = Math.floor((player.boardPosition - SPOKE_BASE) / SPOKE_LENGTH);
     const distance = ((player.boardPosition - SPOKE_BASE) % SPOKE_LENGTH) + 1;
     const angle = SPOKE_ENTRIES[spoke] * (360 / TILES) + 360 / TILES / 2;

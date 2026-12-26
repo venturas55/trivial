@@ -14,9 +14,9 @@ import {
 import { CATEGORY_IDS } from '../src/modules/questions/categories.js';
 
 describe('tablero circular', () => {
-  it('tiene 36 casillas en el anillo y una central tras los radios', () => {
+  it('tiene 36 casillas en el anillo y conserva la posición central', () => {
     expect(RING_TILES).toBe(36);
-    expect(CENTER_POSITION).toBe(48);
+    expect(CENTER_POSITION).toBe(36);
     expect(buildBoard()).toHaveLength(36);
   });
 
@@ -55,8 +55,8 @@ describe('tablero circular', () => {
 
   it('ofrece destinos alternativos y radios alcanzables con el dado', () => {
     const options = reachableMoves(0, 1, CATEGORY_IDS);
-    expect(options.map((option) => option.position)).toEqual(expect.arrayContaining([1, 35, 36]));
-    expect(boardTileAt(36, CATEGORY_IDS).isSpoke).toBe(true);
+    expect(options.map((option) => option.position)).toEqual(expect.arrayContaining([1, 35, 37]));
+    expect(boardTileAt(37, CATEGORY_IDS).isSpoke).toBe(true);
     expect(boardTileAt(CENTER_POSITION, CATEGORY_IDS).isCenter).toBe(true);
   });
 });

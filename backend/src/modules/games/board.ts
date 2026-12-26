@@ -4,8 +4,9 @@ import { CATEGORIES, CATEGORY_IDS } from '../questions/categories.js';
 export const RING_TILES = 36;
 export const SPOKE_COUNT = 6;
 export const SPOKE_LENGTH = 2;
-export const SPOKE_BASE = RING_TILES;
-export const CENTER_POSITION = SPOKE_BASE + SPOKE_COUNT * SPOKE_LENGTH;
+export const CENTER_POSITION = RING_TILES;
+export const SPOKE_BASE = CENTER_POSITION + 1;
+export const SPOKE_END = SPOKE_BASE + SPOKE_COUNT * SPOKE_LENGTH;
 const BAND_SIZE = 12;
 export const SPOKE_ENTRY_POSITIONS = [0, 6, 12, 18, 24, 30];
 
@@ -59,7 +60,7 @@ export function spokePosition(spoke: number, distance: number): number {
 }
 
 function spokeFromPosition(position: number): { spoke: number; distance: number } | null {
-  if (position < SPOKE_BASE || position >= CENTER_POSITION) return null;
+  if (position < SPOKE_BASE || position >= SPOKE_END) return null;
   const offset = position - SPOKE_BASE;
   return {
     spoke: Math.floor(offset / SPOKE_LENGTH),

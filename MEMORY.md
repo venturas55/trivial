@@ -106,7 +106,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 
 ## 9. Mecánica de juego v1 (confirmada)
 - 2-6 jugadores, sala con código corto + QR, hasta 6 categorías activas (mín. 2).
-- Tablero circular tipo Trivial con 36 casillas en el anillo, seis radios de dos casillas y casilla central (`48`); 3 bandas de 12 con **3 casillas de quesito por categoría activa** (simplificación frente a las 6 clásicas, documentada en `docs/fase-4-motor-y-preguntas.md`).
+- Tablero circular tipo Trivial con 36 casillas en el anillo, seis radios de dos casillas y casilla central (`36`; radios internos `37..48`); 3 bandas de 12 con **3 casillas de quesito por categoría activa** (simplificación frente a las 6 clásicas, documentada en `docs/fase-4-motor-y-preguntas.md`).
 - Turno: tirar dado -> mover a casilla válida -> pregunta de la categoría de la casilla.
 - Acierto en casilla de quesito: gana el quesito de esa categoría si no lo tiene; pasa turno.
 - Turnos: el backend genera el dado, mantiene una fase `TURN_MOVE`, calcula las casillas alcanzables (anillo y seis radios) y valida la casilla elegida antes de generar la pregunta. Las casillas marcadas como “vuelve a tirar” conservan el turno tras responder.

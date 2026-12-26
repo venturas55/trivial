@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../../db/prisma.js';
 import { requireAuth } from '../auth/guard.js';
+import { summarizeStats } from './stats.js';
 
 const updateProfileSchema = z.object({
   name: z.string().trim().min(2).max(40),
@@ -49,17 +50,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         avatarUrl: user.avatarUrl,
         createdAt: user.createdAt,
       },
-      stats: {
-        ...baseStats,
-        accuracy:
-          baseStats.questionsAnswered > 0
-            ? baseStats.questionsCorrect / baseStats.questionsAnswered
-            : 0,
-        averageResponseMs:
-          baseStats.questionsAnswered > 0
-            ? Math.round(baseStats.totalResponseMs / baseStats.questionsAnswered)
-            : null,
-      },
+      stats: summarizeStats(baseStats),
       categoryStats,
       curiosities: {
         mostFailedQuestion: mostFailedQuestion

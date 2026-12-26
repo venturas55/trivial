@@ -24,6 +24,8 @@ validación con datos reales queda reservada al entorno VPS, según el plan.
 - Curiosidad de pregunta más fallada calculada desde `Answer` agrupando por
   pregunta.
 - El historial marca las partidas ganadas por el usuario.
+- Los cálculos de porcentaje, media de respuesta y categoría más fallada tienen
+  tests unitarios en `backend/tests/stats.test.ts`.
 - `/api/me/history` conserva el historial de las últimas 20 participaciones.
 
 ## Pendiente

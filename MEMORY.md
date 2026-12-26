@@ -132,7 +132,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 | 4 — Motor MVP + The Trivia API | ✅ Implementada; validación E2E pendiente | Motor, tablero, preguntas, traducción y tests |
 | 5 — OpenTDB + robustez | 🟡 En curso | Adaptador integrado, consulta real y 19 tests; falta Docker/reconexión manual |
 | 6 — Estadísticas e historial | 🟡 En curso | Historial y métricas globales existentes; añadidas métricas por categoría/promedio y corrección de contador de partidas |
-| 7 — Despliegue y hardening | ⬜ Pendiente | — |
+| 7 — Despliegue y hardening | 🟡 Preparación local | CI básico añadido; VPS, Nginx, HTTPS y backups quedan para más adelante |
 
 ## 12. Funcionalidades pendientes
 - Fase 6: estadísticas avanzadas y curiosidades (jugador más rápido, mayor remontada, pregunta más difícil, categoría con más fallos).
@@ -160,6 +160,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Fase 5 en el árbol de trabajo: `backend/src/modules/questions/providers/opentdb.ts`, conexión en `service.ts`, `backend/tests/opentdb.test.ts` y `docs/fase-5-opentdb.md`.
 - Verificación actual de Fase 5: `npm test` 19/19, `npm run typecheck`, builds backend/frontend y consulta real OpenTDB (2 preguntas de ciencia, 4 opciones) correctos.
 - Fase 6 en curso: `/api/me` devuelve `categoryStats`, porcentaje de acierto, tiempo medio y pregunta más fallada; la pantalla inicial y `/profile` muestran el resumen, categorías, curiosidades e historial reciente con victorias. `gamesPlayed` ya no se duplica al responder la primera pregunta.
+- Preparación Fase 7: `.github/workflows/ci.yml` ejecuta instalación reproducible, Prisma generate, typecheck, tests y builds sin requerir despliegue ni secretos.
 - Modificación previa no relacionada detectada y conservada: `OPENTDB_BASE_URL` en `backend/src/config/env.ts`.
 - **Decisión de despliegue (2026-12-26):** el usuario aún no ha dado dirección de VPS; no se ha desplegado nada. Se sigue Opción A (terminar juego y verificar en local/LAN antes de preparar despliegue HTTPS).
 - **Bloqueos:** Docker no instalado en esta máquina; Google OAuth sin credenciales; repo `venturas55/trivial` pendiente de creación en GitHub (PAT sin permiso `repo`, SSH OK).

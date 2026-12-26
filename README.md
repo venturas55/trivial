@@ -95,3 +95,9 @@ Ver `docs/fase-4-motor-y-preguntas.md` para reglas del motor y tablero.
 
 ## Estructura
 Ver `MEMORY.md` para arquitectura, decisiones y estado real del proyecto.
+
+## CI
+
+GitHub Actions ejecuta automáticamente `typecheck`, tests y builds de backend y
+frontend en cada push a `main` y en cada pull request. No requiere secretos ni
+una base de datos real.

@@ -280,7 +280,7 @@ export function GameRoom({ mode }: Props) {
                       }
                     >
                       <option value="THE_TRIVIA_API">The Trivia API</option>
-                      <option value="OPENTDB" disabled>Open Trivia DB (Fase 5)</option>
+                      <option value="OPENTDB">Open Trivia DB</option>
                     </select>
                   </label>
                   <label>

@@ -41,7 +41,7 @@ app.get('/health', async (_request, reply) => {
       status: 'healthy',
       db: 'up',
       timestamp: new Date().toISOString(),
-      version: '0.4.0',
+       version: '0.7.0',
     };
   } catch {
     return reply.code(503).send({
@@ -57,7 +57,7 @@ app.get('/health', async (_request, reply) => {
 app.get('/api/info', async () => {
   return {
     name: 'Trivial',
-    phase: 'fase-4-motor-y-preguntas',
+    phase: 'fase-7-preparacion-despliegue',
     auth: {
       googleEnabled: isGoogleOAuthEnabled,
     },

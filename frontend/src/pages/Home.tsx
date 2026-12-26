@@ -66,7 +66,7 @@ export function Home() {
       <div className="bg-shape bg-shape-a" />
       <div className="bg-shape bg-shape-b" />
       <section className="card">
-        <p className="eyebrow">Fase 3 · Salas en tiempo real</p>
+        <p className="eyebrow">Trivial · Juego multijugador</p>
         <h1>TRIVIAL</h1>
         <p className="subtitle">
           Crea una partida para la tele y reparte controles a hasta 6 jugadores mediante QR.

@@ -45,7 +45,12 @@ export async function gameRoutes(
 
   app.get('/api/games/mine', { preHandler: requireAuth }, async (request) => {
     const participations = await prisma.gamePlayer.findMany({
-      where: { userId: request.user!.id },
+      where: {
+        userId: request.user!.id,
+        game: {
+          status: { in: ['LOBBY', 'ACTIVE', 'PAUSED'] },
+        },
+      },
       orderBy: { joinedAt: 'desc' },
       take: 20,
       include: {
@@ -57,6 +62,7 @@ export async function gameRoutes(
             createdAt: true,
             startedAt: true,
             endedAt: true,
+            players: { select: { id: true } },
           },
         },
       },
@@ -65,6 +71,7 @@ export async function gameRoutes(
       games: participations.map((p) => ({
         ...p.game,
         isHost: p.isHost,
+        playerCount: p.game.players.length,
       })),
     };
   });

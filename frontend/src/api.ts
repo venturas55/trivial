@@ -197,6 +197,17 @@ export type GameConfigInput = {
   categories: string[];
 };
 
+export type ActiveGameSummary = {
+  code: string;
+  status: 'LOBBY' | 'ACTIVE' | 'PAUSED';
+  phase: string;
+  createdAt: string;
+  startedAt: string | null;
+  endedAt: string | null;
+  isHost: boolean;
+  playerCount: number;
+};
+
 async function request<T>(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${API_URL}${path}`, {
     credentials: 'include',
@@ -227,6 +238,13 @@ export async function fetchHistory(): Promise<HistoryGame[]> {
   const res = await request('/api/me/history');
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = (await res.json()) as { games: HistoryGame[] };
+  return body.games;
+}
+
+export async function fetchMyGames(): Promise<ActiveGameSummary[]> {
+  const res = await request('/api/games/mine');
+  if (!res.ok) throw new Error(await errorMessage(res, 'No se pudieron cargar tus partidas'));
+  const body = (await res.json()) as { games: ActiveGameSummary[] };
   return body.games;
 }
 

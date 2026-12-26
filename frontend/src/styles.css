@@ -80,6 +80,21 @@ h1 {
   background: rgba(255,255,255,0.55);
 }
 .panel-wide { margin-top: 4px; }
+.active-games-heading { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+.active-games-heading h2 { margin-bottom: 4px; }
+.active-games-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.active-game-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255,255,255,0.65);
+}
+.active-game-row > div { display: flex; flex-direction: column; gap: 3px; }
+.active-game-row .btn { margin-top: 0; }
 .panel h2 { margin: 0 0 10px; font-size: 18px; }
 .panel p { margin: 6px 0; }
 .ok { color: var(--accent2); font-weight: 700; }

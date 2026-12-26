@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { API_URL, createGame, joinGame, logout } from '../api';
+import { API_URL, createGame, fetchMyGames, joinGame, logout, type ActiveGameSummary } from '../api';
 import { useMe } from '../hooks/useMe';
 
 const AUTH_ERRORS: Record<string, string> = {
@@ -18,6 +18,41 @@ export function Home() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [activeGames, setActiveGames] = useState<ActiveGameSummary[]>([]);
+  const [gamesLoading, setGamesLoading] = useState(false);
+  const [gamesError, setGamesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!me) {
+      setActiveGames([]);
+      setGamesError(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setGamesLoading(true);
+    void fetchMyGames()
+      .then((games) => {
+        if (!cancelled) {
+          setActiveGames(games);
+          setGamesError(null);
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setGamesError(e instanceof Error ? e.message : 'No se pudieron cargar tus partidas');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setGamesLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [me]);
 
   const params = new URLSearchParams(window.location.search);
   const authError = params.get('auth_error');
@@ -59,6 +94,13 @@ export function Home() {
   const handleLogout = async () => {
     await logout();
     setMe(null);
+    setActiveGames([]);
+  };
+
+  const statusLabel: Record<ActiveGameSummary['status'], string> = {
+    LOBBY: 'Sala de espera',
+    ACTIVE: 'En juego',
+    PAUSED: 'Pausada',
   };
 
   return (
@@ -159,6 +201,43 @@ export function Home() {
             </form>
           </div>
         </div>
+
+        {me && (
+          <section className="panel panel-wide active-games-panel">
+            <div className="active-games-heading">
+              <div>
+                <h2>Mis partidas en curso</h2>
+                <p className="muted small">Continúa una partida pendiente o vuelve a su sala.</p>
+              </div>
+              {gamesLoading && <span className="muted small">Cargando...</span>}
+            </div>
+            {gamesError && <div className="notice bad-box">{gamesError}</div>}
+            {!gamesLoading && !gamesError && activeGames.length === 0 && (
+              <p className="muted">No tienes partidas en curso.</p>
+            )}
+            {activeGames.length > 0 && (
+              <div className="active-games-list">
+                {activeGames.map((game) => (
+                  <div className="active-game-row" key={game.code}>
+                    <div>
+                      <strong>Partida {game.code}</strong>
+                      <span className="muted small">
+                        {statusLabel[game.status]} · {game.playerCount} jugador
+                        {game.playerCount === 1 ? '' : 'es'}{game.isHost ? ' · Anfitrión' : ''}
+                      </span>
+                    </div>
+                    <Link
+                      className="btn btn-secondary"
+                      to={`/${game.isHost ? 'host' : 'play'}/${game.code}`}
+                    >
+                      Entrar
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="panel panel-wide">
           <p className="muted small">

@@ -66,8 +66,8 @@ export function ActiveGame({
 
   const activePlayer = state.players.find((p) => p.id === state.currentTurnPlayerId);
   const winner = state.players.find((p) => p.id === state.winnerPlayerId);
-  const isMyTurn = state.currentTurnPlayerId === meUserId;
-  const canRoll = state.status === 'ACTIVE' && state.phase === 'TURN_ROLL' && isMyTurn && !question && !feedback;
+  const isMyTurn = activePlayer?.userId === meUserId;
+  const canRoll = state.status === 'ACTIVE' && state.phase === 'TURN_ROLL' && isMyTurn && !question;
   const canMove = state.status === 'ACTIVE' && state.phase === 'TURN_MOVE' && isMyTurn;
   const moveOptions = state.currentTurn?.moveOptions ?? [];
 
@@ -166,14 +166,14 @@ export function ActiveGame({
               </div>
             )}
 
-            {isHost && isMyTurn && canRoll && (
+            {canRoll && (
               <button className="btn btn-primary dice-button" type="button" disabled={rolling} onClick={handleRoll}>
                 <span className={rolling ? 'dice-face dice-rolling' : 'dice-face'}>🎲</span>
                 {rolling ? 'Lanzando...' : 'Lanzar dado'}
               </button>
             )}
 
-            {isHost && isMyTurn && canMove && (
+            {canMove && (
               <div className="move-card">
                 <h3>Elige tu casilla</h3>
                 <div className="move-options">
@@ -238,7 +238,7 @@ export function ActiveGame({
           </div>
         </section>
 
-        {!isHost && (
+        {(!isHost || (isMyTurn && question)) && (
           <section className="panel question-panel">
             {state.status === 'FINISHED' ? (
               <div className="notice ok-box">
@@ -249,7 +249,7 @@ export function ActiveGame({
               </div>
             ) : state.status === 'PAUSED' ? (
               <div className="notice warn-box">La partida está pausada.</div>
-            ) : feedback ? (
+            ) : feedback && !canRoll && !canMove ? (
               <div className={`notice ${feedback.result === 'CORRECT' ? 'ok-box' : 'bad-box'}`}>
                 <h2>
                   {feedback.result === 'CORRECT'
@@ -336,6 +336,9 @@ export function ActiveGame({
             ) : canRoll ? (
               <div className="roll-card">
                 <h2>¡Es tu turno!</h2>
+                {feedback && (
+                  <p>{feedback.result === 'CORRECT' ? '¡Correcto!' : 'Vuelve a tirar.'} {feedback.correctAnswer}</p>
+                )}
                 <p className="muted">Tira el dado para moverte y recibir tu pregunta.</p>
                 <button className="btn btn-primary btn-lg dice-button" type="button" disabled={rolling} onClick={handleRoll}>
                   <span className={rolling ? 'dice-face dice-rolling' : 'dice-face'}>🎲</span>

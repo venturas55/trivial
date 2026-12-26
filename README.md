@@ -6,6 +6,8 @@ Aplicación web multijugador inspirada en Trivial Pursuit (proyecto en desarroll
 - **Dominio previsto:** `trivial.guardiandelfaro.es`
 - **Estado:** Fase 6 en curso (estadísticas e historial)
 
+El anfitrión empieza. En tu turno, pulsa **Lanzar dado** y elige una casilla disponible. El botón aparece solo para quien tiene el turno, con la partida activa y en fase de tirada.
+
 ## Stack (v1)
 - Backend: Node.js + TypeScript + Fastify + Socket.IO
 - Frontend: React + Vite + TypeScript

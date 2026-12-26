@@ -125,6 +125,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Mejora de turnos/tablero desplegada: dado animado en cliente, elección de casilla validada por servidor, seis radios de acceso a la central, casillas de “vuelve a tirar” y selector de destinos en móvil/TV.
 - Mis partidas en curso: `/api/games/mine` filtra salas `LOBBY`, `ACTIVE` y `PAUSED`; la pantalla principal muestra código, estado, jugadores, rol de anfitrión y acceso directo.
 - El anfitrión puede borrar físicamente una partida en `LOBBY` desde la sala; backend rechaza la operación para partidas activas/pausadas y notifica a los jugadores conectados.
+- `/profile` también muestra las partidas en curso con botones de acceso rápido y borrado de salas `LOBBY` propias.
 - Fase 5 (parcial): adaptador OpenTDB con token de sesión, `encode=url3986`, mapeo de categorías, normalización, cola de una petición cada 5 segundos y manejo de `response_code` 1/3/4/5; selector de proveedor conectado; tests de normalización.
 
 ## 11. Seguimiento del plan por fases

@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchHistory, fetchMe, type HistoryGame, type MeResponse } from '../api';
+import {
+  deleteGame,
+  fetchHistory,
+  fetchMe,
+  fetchMyGames,
+  type ActiveGameSummary,
+  type HistoryGame,
+  type MeResponse,
+} from '../api';
 
 const CATEGORY_LABELS: Record<string, string> = {
   geography: 'Geografía',
@@ -27,18 +35,31 @@ function formatDate(value: string | null): string {
 export function Profile() {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [history, setHistory] = useState<HistoryGame[]>([]);
+  const [activeGames, setActiveGames] = useState<ActiveGameSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([fetchMe(), fetchHistory()])
-      .then(([profile, games]) => {
+    Promise.all([fetchMe(), fetchHistory(), fetchMyGames()])
+      .then(([profile, games, currentGames]) => {
         setMe(profile);
         setHistory(games);
+        setActiveGames(currentGames);
       })
       .catch((reason) => setError(reason instanceof Error ? reason.message : 'No se pudo cargar el perfil'))
       .finally(() => setLoading(false));
   }, []);
+
+  const handleDeleteGame = async (game: ActiveGameSummary) => {
+    if (!game.isHost || game.status !== 'LOBBY') return;
+    if (!window.confirm(`¿Borrar la partida ${game.code}?`)) return;
+    try {
+      await deleteGame(game.code);
+      setActiveGames((current) => current.filter((item) => item.code !== game.code));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo borrar la partida');
+    }
+  };
 
   const curiosities = useMemo(() => {
     if (!me) return [];
@@ -127,6 +148,49 @@ export function Profile() {
             )}
           </section>
         </div>
+
+        <section className="panel panel-wide active-games-panel">
+          <div className="active-games-heading">
+            <div>
+              <h2>Mis partidas en curso</h2>
+              <p className="muted small">Accede rápidamente a tus salas pendientes.</p>
+            </div>
+          </div>
+          {activeGames.length === 0 ? (
+            <p className="muted">No tienes partidas en curso.</p>
+          ) : (
+            <div className="active-games-list">
+              {activeGames.map((game) => (
+                <div className="active-game-row" key={game.code}>
+                  <div>
+                    <strong>Partida {game.code}</strong>
+                    <span className="muted small">
+                      {STATUS_LABELS[game.status] ?? game.status} · {game.playerCount} jugador
+                      {game.playerCount === 1 ? '' : 'es'}{game.isHost ? ' · Anfitrión' : ''}
+                    </span>
+                  </div>
+                  <div className="active-game-actions">
+                    <Link
+                      className="btn btn-primary active-game-join"
+                      to={`/${game.isHost ? 'host' : 'play'}/${game.code}`}
+                    >
+                      {game.isHost ? 'Abrir partida' : 'Unirse ahora'}
+                    </Link>
+                    {game.isHost && game.status === 'LOBBY' && (
+                      <button
+                        className="btn btn-danger"
+                        type="button"
+                        onClick={() => void handleDeleteGame(game)}
+                      >
+                        Borrar
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         <section className="panel panel-wide">
           <h2>Historial reciente</h2>

@@ -94,6 +94,7 @@ h1 {
   background: rgba(255,255,255,0.65);
 }
 .active-game-row > div { display: flex; flex-direction: column; gap: 3px; }
+.active-game-actions { flex-direction: row !important; align-items: center; flex-wrap: wrap; }
 .active-game-row .btn { margin-top: 0; }
 .active-game-join { white-space: nowrap; }
 .panel h2 { margin: 0 0 10px; font-size: 18px; }

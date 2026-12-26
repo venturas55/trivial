@@ -4,7 +4,7 @@ Aplicación web multijugador inspirada en Trivial Pursuit (proyecto en desarroll
 
 - **Slug:** `trivial`
 - **Dominio previsto:** `trivial.guardiandelfaro.es`
-- **Estado:** Fase 1 (bootstrap técnico)
+- **Estado:** Fase 2 (datos + autenticación Google)
 
 ## Stack (v1)
 - Backend: Node.js + TypeScript + Fastify + Socket.IO
@@ -25,18 +25,27 @@ Aplicación web multijugador inspirada en Trivial Pursuit (proyecto en desarroll
 
 > No subir `.env` a Git.
 
-## Arranque con Docker (Fase 1)
+## Arranque con Docker
 ```bash
+cp .env.example .env   # en Windows: Copy-Item .env.example .env
 docker compose build
 docker compose up -d
 docker compose ps
 docker compose logs -f
 ```
 
-Servicios previstos:
+Servicios:
 - Frontend: http://localhost:5173
 - Backend health: http://localhost:3000/health
+- Migraciones: `migrations` ejecuta `prisma migrate deploy` antes de arrancar backend
 - MariaDB: interno (no expuesto públicamente en despliegue)
+
+## Migraciones
+```bash
+docker compose logs migrations
+# desarrollo local fuera de Docker:
+cd backend && npm run db:deploy
+```
 
 ## Parada
 ```bash
@@ -58,13 +67,15 @@ npm install
 npm run dev
 ```
 
-## Google OAuth (pendiente de configurar)
+## Google OAuth
 Variables necesarias en `.env`:
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
-- `GOOGLE_CALLBACK_URL`
+- `GOOGLE_CALLBACK_URL` (debe coincidir con un URI autorizado en Google Cloud)
+- `GOOGLE_OAUTH_ENABLED=true`
 
-La validación OAuth se hará en backend. No incluir credenciales en el repositorio.
+Pasos de configuración en Google Cloud Console: ver `docs/fase-2-datos-y-auth.md`.
+La validación del ID token se realiza en backend (emisor, audiencia, firma y caducidad). No incluir credenciales en el repositorio.
 
 ## Traducción de preguntas
 La traducción se realizará en backend con caché y fallback a inglés.

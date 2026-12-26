@@ -193,30 +193,25 @@ triv-ia-l/
 - Auth Google requiere configuraciÃ³n externa en Google Cloud (credenciales no disponibles).
 
 ## 14. ?ltimo estado de desarrollo
-- Fase 0 completada: an?lisis, APIs revisadas, arquitectura y plan por fases definidos.
-- Decisiones confirmadas por usuario: slug `trivial`, React+Vite, traducci?n al momento en backend (con cach?/fallback), regla de victoria con fase final en casilla central.
-- Fase 1 (bootstrap) completada y commiteada:
-  - Estructura: `backend/`, `frontend/`, `infra/`, `docs/`.
-  - Archivos base: `.gitignore`, `.dockerignore`, `.env.example`, `compose.yaml`, `README.md`.
-  - Backend m?nimo Fastify+TS (`/health`, `/api/info`) con Dockerfile.
-  - Frontend m?nimo React+Vite+TS con Dockerfile+Nginx.
-  - `compose.yaml` para MariaDB + backend + frontend.
-  - Verificaci?n local: `npm install/typecheck/build` OK en backend y frontend.
-  - **No verificado en runtime Docker** en esta m?quina (Docker no instalado).
-  - Commit: `d9dcf16 chore: bootstrap fase 1 trivial web app`.
-- Fase 2 iniciada (en progreso, sin commit):
-  - A?adidas dependencias backend: Prisma 6.6.0 (`prisma`, `@prisma/client`), zod, fastify cookie/oauth2.
-  - Creado `backend/prisma/schema.prisma` (modelo inicial: User/AuthSession/Game/GamePlayer/GameTurn/QuestionUsed/QuestionTranslation/Answer/PlayerStats/PlayerCategoryStats + enums).
-  - Generada migraci?n SQL inicial: `backend/prisma/migrations/20260326100000_init/migration.sql` + `migration_lock.toml`.
-  - `prisma validate` y `prisma generate` OK (con `DATABASE_URL` local de ejemplo).
-  - Pendiente: integrar Prisma en backend, scripts de migraci?n en arranque/compose, auth Google, endpoints de usuario/sesi?n.
+- Fase 0: an?lisis y plan definidos.
+- Fase 1 (bootstrap): completada y commiteada (`d9dcf16`). Sin verificaci?n Docker en esta m?quina; `npm install/typecheck/build` OK.
+- Fase 2 (datos + auth): implementada, pendiente de commit.
+  - Prisma 6.6.0 + esquema inicial + migraci?n `20260326100000_init` (commiteado en `fd6a89e` junto con `AGENTS.md`, package y vars).
+  - `backend/src/config/env.ts`, `backend/src/db/prisma.ts`.
+  - Auth: `backend/src/modules/auth/{routes,session,guard}.ts` con Google OAuth2/OIDC (`google-auth-library`), `state` CSRF, verificaci?n de ID token en backend, sesi?n httpOnly con token hasheado en `AuthSession`, logout y rate limit.
+  - Usuarios: `backend/src/modules/users/routes.ts` (`/api/me`, `PATCH /api/me`, `/api/me/history`), perfil + estad?sticas base.
+  - Seguridad: Helmet, CORS configurable, rate limiting, cookie `secure` en producci?n.
+  - `backend/Dockerfile` multi-stage con target `migrate`; `compose.yaml` a?ade servicio `migrations` (`prisma migrate deploy`) y dependencia `service_completed_successfully` antes de backend.
+  - Frontend: login Google / perfil / logout / estado de servicios (`frontend/src/api.ts`, `App.tsx`, `styles.css`).
+  - Docs: `docs/fase-2-datos-y-auth.md`; README actualizado.
+  - Verificaciones: `prisma validate/generate` OK; `npm run build` backend y frontend OK; smoke local backend sin DB: `/api/info` 200, `/health` 503 (sin DB), `/api/auth/google` 503 (OAuth no configurado), `/api/me` 401.
+  - `gh` est? instalado en `C:\Program Files\GitHub CLI\gh.exe` (v2.108.0) pero **no autenticado** (`gh auth status` pide `gh auth login`). Repo local sin remoto a?n.
+- **Bloqueos de verificaci?n en esta m?quina:** Docker no instalado (sin `docker compose up`); Google OAuth sin credenciales; `gh` sin login.
 
 ## 15. Pr?ximos pasos
-1. Verificar Fase 1 en m?quina con Docker (`docker compose up -d`) cuando est? disponible.
-2. Fase 2 (continuaci?n): integrar Prisma Client en backend y conexi?n DB.
-3. Fase 2: ejecutar migraciones en flujo Docker (entrypoint/script) y validar esquema.
-4. Fase 2: implementar Google OAuth (backend) + callback + sesi?n httpOnly.
-5. Fase 2: endpoints `/api/me`, logout, protecci?n de rutas.
-6. Fase 3: lobby/QR/Socket.IO en tiempo real.
-7. Fase 4: motor de juego + The Trivia API + traducci?n/cach?.
-8. Fase 5: OpenTDB + robustez; Fase 6: estad?sticas.
+1. Commit de los cambios de Fase 2; cuando el usuario autentique `gh` y cree/configure el repo remoto, subir (`git remote add origin ... && git push`).
+2. Verificar Fase 2 en entorno con Docker y credenciales Google (migraci?n + login real).
+3. Fase 3: Socket.IO + salas + c?digo/QR + lobby en tiempo real (hasta 6 jugadores, host inicia/pausa/finaliza).
+4. Fase 4: motor de juego + The Trivia API + traducci?n/cach? + UI tablero/m?vil.
+5. Fase 5: OpenTDB + robustez/reconexi?n.
+6. Fase 6: estad?sticas avanzadas/curiosas.

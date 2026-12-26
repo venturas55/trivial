@@ -131,11 +131,11 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 | 3 — Partidas y lobby | ✅ Completada | REST, Socket.IO, presencia, QR y lobby |
 | 4 — Motor MVP + The Trivia API | ✅ Implementada; validación E2E pendiente | Motor, tablero, preguntas, traducción y tests |
 | 5 — OpenTDB + robustez | 🟡 En curso | Adaptador integrado, consulta real y 19 tests; falta Docker/reconexión manual |
-| 6 — Estadísticas e historial | 🟡 En curso | Historial y métricas globales existentes; añadidas métricas por categoría/promedio y corrección de contador de partidas |
-| 7 — Despliegue y hardening | 🟡 Preparación local | CI básico añadido; VPS, Nginx, HTTPS y backups quedan para más adelante |
+| 6 — Estadísticas e historial | ✅ Completada localmente | Perfil, historial, métricas por categoría, curiosidades y tests de agregación; validación con MariaDB real queda para VPS |
+| 7 — Despliegue y hardening | 🟡 Preparación local | CI, validación de configuración, Compose VPS, Nginx y backup documentados; falta ejecutar en VPS |
 
 ## 12. Funcionalidades pendientes
-- Fase 6: estadísticas avanzadas y curiosidades (jugador más rápido, mayor remontada, pregunta más difícil, categoría con más fallos).
+- Fase 6: mayor remontada y ranking global son mejoras opcionales; no forman parte del MVP actual.
 - Mejoras posteriores: animaciones/sonidos, ranking global, moderación de preguntas.
 
 ## 13. Decisiones técnicas
@@ -161,13 +161,14 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Verificación actual de Fase 5: `npm test` 19/19, `npm run typecheck`, builds backend/frontend y consulta real OpenTDB (2 preguntas de ciencia, 4 opciones) correctos.
 - Fase 6 en curso: `/api/me` devuelve `categoryStats`, porcentaje de acierto, tiempo medio y pregunta más fallada; la pantalla inicial y `/profile` muestran el resumen, categorías, curiosidades e historial reciente con victorias. `gamesPlayed` ya no se duplica al responder la primera pregunta.
 - Preparación Fase 7: `.github/workflows/ci.yml` ejecuta instalación reproducible, Prisma generate, typecheck, tests y builds sin requerir despliegue ni secretos.
+- Preparación VPS: `compose.vps.yaml`, `.dockerignore`, `infra/nginx/trivial.conf`, `infra/scripts/backup-mariadb.sh` y `docs/despliegue-vps.md`; producción rechaza secretos, URLs y OAuth inseguros al arrancar.
 - Modificación previa no relacionada detectada y conservada: `OPENTDB_BASE_URL` en `backend/src/config/env.ts`.
 - **Decisión de despliegue (2026-12-26):** el usuario aún no ha dado dirección de VPS; no se ha desplegado nada. Se sigue Opción A (terminar juego y verificar en local/LAN antes de preparar despliegue HTTPS).
 - **Bloqueos:** Docker no instalado en esta máquina; Google OAuth sin credenciales; repo `venturas55/trivial` pendiente de creación en GitHub (PAT sin permiso `repo`, SSH OK).
 
 ## 16. Próximos pasos
-1. Añadir mocks de `fetch` para token, `response_code` y rate limit de OpenTDB.
-2. Ejecutar consulta real OpenTDB y partida completa en Docker cuando Docker esté disponible.
-3. Completar prueba manual multi-cliente, especialmente reconexión durante pregunta activa.
-4. Cerrar Fase 5 y pasar a Fase 6 (estadísticas e historial).
-5. Preparar Fase 7 cuando el usuario facilite VPS/dominio.
+1. Cuando exista Docker/VPS, ejecutar `compose.vps.yaml`, migraciones y smoke tests.
+2. Configurar Google OAuth, DNS, Nginx/Certbot y variables de producción reales.
+3. Ejecutar una partida completa multi-cliente y validar reconexión durante pregunta activa.
+4. Configurar backups periódicos y verificar restauración en una instancia aislada.
+5. Documentar el commit desplegado y conservar un procedimiento de rollback.

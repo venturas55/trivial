@@ -101,3 +101,10 @@ Ver `MEMORY.md` para arquitectura, decisiones y estado real del proyecto.
 GitHub Actions ejecuta automáticamente `typecheck`, tests y builds de backend y
 frontend en cada push a `main` y en cada pull request. No requiere secretos ni
 una base de datos real.
+
+## Preparación de VPS
+
+La configuración específica de producción está en `compose.vps.yaml`, la
+plantilla de Nginx en `infra/nginx/trivial.conf` y el procedimiento completo
+en `docs/despliegue-vps.md`. No se debe ejecutar hasta disponer del VPS, DNS y
+credenciales reales.

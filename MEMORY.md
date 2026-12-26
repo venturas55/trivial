@@ -150,7 +150,6 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 
 ## 14. Problemas conocidos / bloqueos
 - Docker no está instalado en esta máquina: no se puede ejecutar `docker compose up` ni aplicar migraciones a una BD real aquí.
-- Google OAuth sin credenciales en `.env`: login real pendiente de verificación.
 - Repo `venturas55/trivial` no creado aún en GitHub: `gh repo create` devolvió HTTP 403 con el PAT actual (sin permiso `repo`), aunque SSH funciona. Pendiente creación manual en GitHub y `git push -u origin main`.
 - Las dos APIs devuelven preguntas mayormente en inglés -> traducción backend en Fase 4.
 
@@ -159,17 +158,16 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Fase 4 está en `d2d797b` y sus verificaciones previas fueron correctas: Prisma, build/typecheck, 15/15 tests, consulta real a The Trivia API y smoke HTTP/Socket.IO sin DB.
 - Fase 5 en el árbol de trabajo: `backend/src/modules/questions/providers/opentdb.ts`, conexión en `service.ts`, `backend/tests/opentdb.test.ts` y `docs/fase-5-opentdb.md`.
 - Verificación actual de Fase 5: `npm test` 19/19, `npm run typecheck`, builds backend/frontend y consulta real OpenTDB (2 preguntas de ciencia, 4 opciones) correctos.
-- Fase 6 en curso: `/api/me` devuelve `categoryStats`, porcentaje de acierto, tiempo medio y pregunta más fallada; la pantalla inicial y `/profile` muestran el resumen, categorías, curiosidades e historial reciente con victorias. `gamesPlayed` ya no se duplica al responder la primera pregunta.
+- Fase 6 completada localmente: `/api/me` devuelve `categoryStats`, porcentaje de acierto, tiempo medio y pregunta más fallada; la pantalla inicial y `/profile` muestran el resumen, categorías, curiosidades e historial reciente con victorias. `gamesPlayed` ya no se duplica al responder la primera pregunta.
 - Preparación Fase 7: `.github/workflows/ci.yml` ejecuta instalación reproducible, Prisma generate, typecheck, tests y builds sin requerir despliegue ni secretos.
 - Preparación VPS: `compose.vps.yaml`, `.dockerignore`, `infra/nginx/trivial.conf`, `infra/scripts/backup-mariadb.sh` y `docs/despliegue-vps.md`; producción rechaza secretos, URLs y OAuth inseguros al arrancar.
 - Runtime de producción fijado en Node 22 Alpine porque las dependencias actuales de Google requieren Node 22 o superior.
 - Modificación previa no relacionada detectada y conservada: `OPENTDB_BASE_URL` en `backend/src/config/env.ts`.
-- **Decisión de despliegue (2026-12-26):** el usuario aún no ha dado dirección de VPS; no se ha desplegado nada. Se sigue Opción A (terminar juego y verificar en local/LAN antes de preparar despliegue HTTPS).
-- **Bloqueos:** Docker no instalado en esta máquina; Google OAuth sin credenciales; repo `venturas55/trivial` pendiente de creación en GitHub (PAT sin permiso `repo`, SSH OK).
+- **Despliegue inicial (2026-12-26):** VPS `152.228.133.198`, aplicación en `/opt/apps/trivial`, MariaDB healthy, tres migraciones aplicadas, backend healthy en `127.0.0.1:3000`, Nginx público responde en `https://trivial.guardiandelfaro.es`; release desplegado `d93f34f`.
+- **Bloqueos:** Docker no está instalado en esta máquina local; falta partida completa multi-cliente y verificación de restauración de backup; repo GitHub pendiente de creación (PAT sin permiso `repo`).
 
 ## 16. Próximos pasos
-1. Cuando exista Docker/VPS, ejecutar `compose.vps.yaml`, migraciones y smoke tests.
-2. Configurar Google OAuth, DNS, Nginx/Certbot y variables de producción reales.
-3. Ejecutar una partida completa multi-cliente y validar reconexión durante pregunta activa.
-4. Configurar backups periódicos y verificar restauración en una instancia aislada.
-5. Documentar el commit desplegado y conservar un procedimiento de rollback.
+1. Validar desde móvil login Google, retorno al QR y partida completa.
+2. Ejecutar una partida multi-cliente y validar reconexión durante pregunta activa.
+3. Configurar backups periódicos y verificar restauración en una instancia aislada.
+4. Crear el repositorio GitHub y configurar el flujo de publicación/rollback.

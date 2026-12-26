@@ -124,6 +124,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Fase 4: tablero circular de 36 casillas + central, motor servidor (dado/movimiento/quesitos/fase central/victoria, timeout y pausa), The Trivia API con filtro real por categoría/dificultad y dedupe, traducción al vuelo con caché y fallback, vista TV y preguntas móvil con temporizador.
 - Mejora de turnos/tablero desplegada: dado animado en cliente, elección de casilla validada por servidor, seis radios de acceso a la central, casillas de “vuelve a tirar” y selector de destinos en móvil/TV.
 - Mis partidas en curso: `/api/games/mine` filtra salas `LOBBY`, `ACTIVE` y `PAUSED`; la pantalla principal muestra código, estado, jugadores, rol de anfitrión y acceso directo.
+- El anfitrión puede borrar físicamente una partida en `LOBBY` desde la sala; backend rechaza la operación para partidas activas/pausadas y notifica a los jugadores conectados.
 - Fase 5 (parcial): adaptador OpenTDB con token de sesión, `encode=url3986`, mapeo de categorías, normalización, cola de una petición cada 5 segundos y manejo de `response_code` 1/3/4/5; selector de proveedor conectado; tests de normalización.
 
 ## 11. Seguimiento del plan por fases
@@ -172,7 +173,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - **Bloqueos:** Docker no está instalado en esta máquina local; falta validar en VPS una partida completa multi-cliente con el nuevo flujo; repo GitHub pendiente de creación (PAT sin permiso `repo`).
 
 ## 16. Próximos pasos
-1. Desplegar y validar el listado de partidas en el VPS.
+1. Desplegar y validar el listado de partidas y borrado de salas en el VPS.
 2. Validar desde móvil login Google, retorno al QR y partida completa con elección de movimiento.
 3. Ejecutar una partida multi-cliente y validar reconexión durante pregunta activa.
 4. Configurar backups periódicos y verificar restauración en una instancia aislada.

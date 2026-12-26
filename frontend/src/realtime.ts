@@ -18,6 +18,7 @@ export type GameSocketHandlers = {
   onAnswerResult: (result: AnswerFeedback) => void;
   onError: (message: string) => void;
   onConnection: (connected: boolean) => void;
+  onDeleted?: (message: string) => void;
 };
 
 let activeSocket: Socket | null = null;
@@ -44,6 +45,9 @@ export function connectGameSocket(
   socket.on('game:state', handlers.onState);
   socket.on('game:question', handlers.onQuestion);
   socket.on('game:answer_result', handlers.onAnswerResult);
+  socket.on('game:deleted', (payload: { message?: string }) => {
+    handlers.onDeleted?.(payload?.message ?? 'La partida ha sido borrada');
+  });
   socket.on('game:error', (payload: { message?: string }) => {
     handlers.onError(payload?.message ?? 'Error de sala');
   });

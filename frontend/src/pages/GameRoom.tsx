@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   API_URL,
   PUBLIC_URL,
+  deleteGame,
   fetchGame,
   gameAction,
   joinGame,
@@ -39,6 +40,7 @@ function configFromState(state: GameState): GameConfigInput {
 
 export function GameRoom({ mode }: Props) {
   const { code = '' } = useParams();
+  const navigate = useNavigate();
   const { me, info, loading: authLoading } = useMe();
   const [state, setState] = useState<GameState | null>(null);
   const [connected, setConnected] = useState(false);
@@ -94,6 +96,10 @@ export function GameRoom({ mode }: Props) {
       },
       onError: (message) => setError(message),
       onConnection: setConnected,
+      onDeleted: (message) => {
+        setError(message);
+        navigate('/');
+      },
     });
     return disconnect;
     // Conectar una sola vez por código y usuario
@@ -126,6 +132,21 @@ export function GameRoom({ mode }: Props) {
       setDraft(configFromState(next));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!isHost || state?.status !== 'LOBBY') return;
+    if (!window.confirm('¿Borrar esta partida y expulsar a los jugadores de la sala?')) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteGame(code);
+      navigate('/');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo borrar la partida');
     } finally {
       setBusy(false);
     }
@@ -340,6 +361,14 @@ export function GameRoom({ mode }: Props) {
                     onClick={() => handleAction('start')}
                   >
                     Iniciar partida
+                  </button>
+                  <button
+                    className="btn btn-danger"
+                    type="button"
+                    disabled={busy}
+                    onClick={handleDelete}
+                  >
+                    Borrar partida
                   </button>
                 </div>
               </section>

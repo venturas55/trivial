@@ -7,6 +7,7 @@ import { handleHostAction, moveTurn, rollTurn, submitAnswer } from './engine.js'
 import {
   GameError,
   createGame,
+  deleteLobbyGame,
   gameActionSchema,
   gameConfigSchema,
   getGameState,
@@ -85,6 +86,19 @@ export async function gameRoutes(
         return reply.code(404).send({ error: 'GAME_NOT_FOUND' });
       }
       return state;
+    },
+  );
+
+  app.delete<{ Params: CodeParams }>(
+    '/api/games/:code',
+    { preHandler: requireAuth },
+    async (request, reply) => {
+      try {
+        await deleteLobbyGame(request.params.code, request.user!.id, io);
+        return reply.code(204).send();
+      } catch (err) {
+        return sendError(reply, err);
+      }
     },
   );
 

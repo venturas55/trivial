@@ -271,6 +271,13 @@ export async function fetchGame(code: string): Promise<GameState | null> {
   return (await res.json()) as GameState;
 }
 
+export async function deleteGame(code: string): Promise<void> {
+  const res = await request(`/api/games/${encodeURIComponent(code)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) throw new Error(await errorMessage(res, 'No se pudo borrar la partida'));
+}
+
 export async function joinGame(code: string): Promise<GameState> {
   const res = await request(`/api/games/${encodeURIComponent(code)}/join`, {
     method: 'POST',

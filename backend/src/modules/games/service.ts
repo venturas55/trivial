@@ -469,6 +469,30 @@ export async function applyHostAction(
   return (await getGameState(normalized))!;
 }
 
+export async function deleteLobbyGame(
+  code: string,
+  hostUserId: string,
+  io?: SocketIOServer,
+): Promise<void> {
+  const normalized = code.toUpperCase();
+  const game = await prisma.game.findUnique({
+    where: { code: normalized },
+    select: { id: true, hostUserId: true, status: true },
+  });
+  if (!game) throw new GameError('GAME_NOT_FOUND', 404, 'Partida no encontrada');
+  if (game.hostUserId !== hostUserId) {
+    throw new GameError('FORBIDDEN', 403, 'Solo el anfitrión puede borrar la partida');
+  }
+  if (game.status !== 'LOBBY') {
+    throw new GameError('INVALID_TRANSITION', 409, 'Solo se pueden borrar partidas en sala de espera');
+  }
+
+  await prisma.game.delete({ where: { id: game.id } });
+  io?.to(`game:${normalized}`).emit('game:deleted', {
+    message: 'El anfitrión ha borrado la partida',
+  });
+}
+
 export async function setPlayerConnection(
   code: string,
   userId: string,

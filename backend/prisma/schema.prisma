@@ -81,6 +81,8 @@ model Game {
   provider        QuestionProvider @default(THE_TRIVIA_API)
   difficulty      Difficulty    @default(RANDOM)
   language        String        @default("es")
+  categoriesJson  Json          @default("[]")
+  winCondition    String        @default("WEDGES_AND_CENTER")
   maxPlayers      Int           @default(6)
   turnTimeSec     Int           @default(25)
   targetWedges    Int           @default(6)

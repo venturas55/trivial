@@ -41,11 +41,10 @@ export async function createSession(
   });
 }
 
-export async function getSessionUser(
+export async function getUserBySessionToken(
   db: PrismaClient,
-  request: FastifyRequest,
+  token: string | undefined,
 ): Promise<User | null> {
-  const token = request.cookies[SESSION_COOKIE];
   if (!token) return null;
 
   const session = await db.authSession.findUnique({
@@ -63,6 +62,13 @@ export async function getSessionUser(
   }
 
   return session.user;
+}
+
+export async function getSessionUser(
+  db: PrismaClient,
+  request: FastifyRequest,
+): Promise<User | null> {
+  return getUserBySessionToken(db, request.cookies[SESSION_COOKIE]);
 }
 
 export async function destroySession(

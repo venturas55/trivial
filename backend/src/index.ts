@@ -6,9 +6,13 @@ import rateLimit from '@fastify/rate-limit';
 import { allowedOrigins, env, isGoogleOAuthEnabled } from './config/env.js';
 import { disconnectPrisma, prisma } from './db/prisma.js';
 import { authRoutes } from './modules/auth/routes.js';
+import { gameRoutes } from './modules/games/routes.js';
+import { CATEGORIES } from './modules/questions/categories.js';
 import { userRoutes } from './modules/users/routes.js';
+import { createRealtime } from './realtime/socket.js';
 
 const app = Fastify({ logger: true });
+const io = createRealtime(app);
 
 await app.register(helmet);
 await app.register(cors, {
@@ -23,6 +27,7 @@ await app.register(rateLimit, {
 
 await app.register(authRoutes);
 await app.register(userRoutes);
+await gameRoutes(app, io);
 
 app.get('/health', async (_request, reply) => {
   try {
@@ -33,7 +38,7 @@ app.get('/health', async (_request, reply) => {
       status: 'healthy',
       db: 'up',
       timestamp: new Date().toISOString(),
-      version: '0.2.0',
+      version: '0.3.0',
     };
   } catch {
     return reply.code(503).send({
@@ -49,12 +54,13 @@ app.get('/health', async (_request, reply) => {
 app.get('/api/info', async () => {
   return {
     name: 'Trivial',
-    phase: 'fase-2-datos-y-auth',
+    phase: 'fase-3-sala-y-tiempo-real',
     auth: {
       googleEnabled: isGoogleOAuthEnabled,
     },
-    realtime: 'pending',
+    realtime: 'socket.io',
     gameEngine: 'pending',
+    categories: CATEGORIES,
     triviaProviders: ['the-trivia-api', 'opentdb'],
     translationProvider: env.TRANSLATION_PROVIDER,
   };
@@ -75,6 +81,7 @@ const shutdown = async (signal: string) => {
   if (shuttingDown) return;
   shuttingDown = true;
   app.log.info(`Received ${signal}, shutting down`);
+  io.disconnectSockets(true);
   await app.close().catch(() => undefined);
   await disconnectPrisma().catch(() => undefined);
   process.exit(0);

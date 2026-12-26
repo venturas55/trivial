@@ -4,7 +4,7 @@ Aplicación web multijugador inspirada en Trivial Pursuit (proyecto en desarroll
 
 - **Slug:** `trivial`
 - **Dominio previsto:** `trivial.guardiandelfaro.es`
-- **Estado:** Fase 2 (datos + autenticación Google)
+- **Estado:** Fase 3 (datos, autenticación Google y sala en tiempo real)
 
 ## Stack (v1)
 - Backend: Node.js + TypeScript + Fastify + Socket.IO

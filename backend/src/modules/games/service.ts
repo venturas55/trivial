@@ -1,0 +1,419 @@
+import crypto from 'node:crypto';
+import type { Server as SocketIOServer } from 'socket.io';
+import { Prisma, type Difficulty, type Game, type GameStatus, type QuestionProvider } from '@prisma/client';
+import { z } from 'zod';
+import { prisma } from '../../db/prisma.js';
+import {
+  CATEGORIES,
+  CATEGORY_IDS,
+  PLAYER_COLORS,
+  allCategoriesMask,
+  type CategoryId,
+} from '../questions/categories.js';
+
+export class GameError extends Error {
+  constructor(
+    public readonly code: string,
+    public readonly httpStatus: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function randomGameCode(length = 6): string {
+  let code = '';
+  for (let i = 0; i < length; i += 1) {
+    code += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
+  }
+  return code;
+}
+
+async function generateUniqueCode(): Promise<string> {
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const code = randomGameCode();
+    const exists = await prisma.game.findUnique({
+      where: { code },
+      select: { id: true },
+    });
+    if (!exists) return code;
+  }
+  throw new GameError('CODE_GENERATION_FAILED', 500, 'No se pudo generar código');
+}
+
+const categoryIdSchema = z
+  .string()
+  .refine((id): id is CategoryId => CATEGORY_IDS.includes(id as CategoryId), {
+    message: 'Categoría no válida',
+  });
+
+export const gameConfigSchema = z.object({
+  turnTimeSec: z.number().int().min(10).max(120).default(25),
+  difficulty: z.enum(['EASY', 'MEDIUM', 'HARD', 'RANDOM']).default('RANDOM'),
+  provider: z.enum(['THE_TRIVIA_API', 'OPENTDB']).default('THE_TRIVIA_API'),
+  maxPlayers: z.number().int().min(2).max(6).default(6),
+  categories: z
+    .array(categoryIdSchema)
+    .min(2)
+    .max(CATEGORIES.length)
+    .default([...CATEGORY_IDS]),
+});
+
+export const gameActionSchema = z.object({
+  action: z.enum(['start', 'pause', 'resume', 'finish']),
+});
+
+export type GameConfigInput = z.infer<typeof gameConfigSchema>;
+
+export type PublicPlayerState = {
+  id: string;
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  seatOrder: number;
+  color: string;
+  isHost: boolean;
+  isConnected: boolean;
+  boardPosition: number;
+  wedgesMask: number;
+  finalPendingMask: number;
+  questionsAnswered: number;
+  questionsCorrect: number;
+  bestStreak: number;
+};
+
+export type PublicGameState = {
+  code: string;
+  status: GameStatus;
+  phase: string;
+  stateVersion: number;
+  hostUserId: string;
+  currentTurnPlayerId: string | null;
+  startedAt: string | null;
+  endedAt: string | null;
+  config: {
+    provider: QuestionProvider;
+    difficulty: Difficulty;
+    language: string;
+    turnTimeSec: number;
+    maxPlayers: number;
+    targetWedges: number;
+    winCondition: string;
+    categories: Array<{ id: string; label: string; color: string }>;
+  };
+  players: PublicPlayerState[];
+};
+
+function readCategories(game: Game): CategoryId[] {
+  const raw = game.categoriesJson;
+  if (Array.isArray(raw)) {
+    const valid = raw.filter(
+      (id): id is CategoryId =>
+        typeof id === 'string' && CATEGORY_IDS.includes(id as CategoryId),
+    );
+    if (valid.length >= 2) return valid;
+  }
+  return [...CATEGORY_IDS];
+}
+
+export function serializeGame(
+  game: Game & { players: Array<import('@prisma/client').GamePlayer> },
+): PublicGameState {
+  const categories = readCategories(game);
+  return {
+    code: game.code,
+    status: game.status,
+    phase: game.phase,
+    stateVersion: game.stateVersion,
+    hostUserId: game.hostUserId,
+    currentTurnPlayerId: game.currentTurnPlayerId,
+    startedAt: game.startedAt?.toISOString() ?? null,
+    endedAt: game.endedAt?.toISOString() ?? null,
+    config: {
+      provider: game.provider,
+      difficulty: game.difficulty,
+      language: game.language,
+      turnTimeSec: game.turnTimeSec,
+      maxPlayers: game.maxPlayers,
+      targetWedges: game.targetWedges,
+      winCondition: game.winCondition,
+      categories: categories.map((id) =>
+        CATEGORIES.find((c) => c.id === id)!,
+      ),
+    },
+    players: [...game.players]
+      .sort((a, b) => a.seatOrder - b.seatOrder)
+      .map((p) => ({
+        id: p.id,
+        userId: p.userId,
+        displayName: p.displayName,
+        avatarUrl: p.avatarUrl,
+        seatOrder: p.seatOrder,
+        color: p.color,
+        isHost: p.isHost,
+        isConnected: p.isConnected,
+        boardPosition: p.boardPosition,
+        wedgesMask: p.wedgesMask,
+        finalPendingMask: p.finalPendingMask,
+        questionsAnswered: p.questionsAnswered,
+        questionsCorrect: p.questionsCorrect,
+        bestStreak: p.bestStreak,
+      })),
+  };
+}
+
+const stateInclude = { players: true } as const;
+
+export async function getGameState(code: string): Promise<PublicGameState | null> {
+  const game = await prisma.game.findUnique({
+    where: { code: code.toUpperCase() },
+    include: stateInclude,
+  });
+  return game ? serializeGame(game) : null;
+}
+
+async function bumpVersion(code: string): Promise<void> {
+  await prisma.game.update({
+    where: { code },
+    data: { stateVersion: { increment: 1 } },
+  });
+}
+
+export async function broadcastGameState(
+  io: SocketIOServer,
+  code: string,
+): Promise<void> {
+  const state = await getGameState(code);
+  if (state) io.to(`game:${code}`).emit('game:state', state);
+}
+
+export async function createGame(
+  hostUserId: string,
+  input: GameConfigInput,
+  io?: SocketIOServer,
+): Promise<PublicGameState> {
+  const user = await prisma.user.findUnique({ where: { id: hostUserId } });
+  if (!user) throw new GameError('USER_NOT_FOUND', 404, 'Usuario no encontrado');
+
+  const categories = [...new Set(input.categories)];
+  const code = await generateUniqueCode();
+
+  const game = await prisma.game.create({
+    data: {
+      code,
+      hostUserId,
+      provider: input.provider,
+      difficulty: input.difficulty,
+      turnTimeSec: input.turnTimeSec,
+      maxPlayers: input.maxPlayers,
+      categoriesJson: categories,
+      targetWedges: categories.length,
+      winCondition: 'WEDGES_AND_CENTER',
+      players: {
+        create: {
+          userId: hostUserId,
+          displayName: user.name,
+          avatarUrl: user.avatarUrl,
+          seatOrder: 0,
+          color: PLAYER_COLORS[0],
+          isHost: true,
+          finalPendingMask: allCategoriesMask(categories.length),
+        },
+      },
+    },
+    include: stateInclude,
+  });
+
+  const state = serializeGame(game);
+  if (io) io.to(`game:${code}`).emit('game:state', state);
+  return state;
+}
+
+export async function joinGame(
+  code: string,
+  userId: string,
+  io?: SocketIOServer,
+): Promise<PublicGameState> {
+  const normalized = code.toUpperCase();
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new GameError('USER_NOT_FOUND', 404, 'Usuario no encontrado');
+
+  const game = await prisma.game.findUnique({
+    where: { code: normalized },
+    include: stateInclude,
+  });
+  if (!game) throw new GameError('GAME_NOT_FOUND', 404, 'Partida no encontrada');
+
+  const existing = game.players.find((p) => p.userId === userId);
+  if (existing) {
+    if (!existing.isConnected) {
+      await prisma.gamePlayer.update({
+        where: { id: existing.id },
+        data: { isConnected: true, lastSeenAt: new Date() },
+      });
+      await bumpVersion(normalized);
+      if (io) await broadcastGameState(io, normalized);
+    }
+    return (await getGameState(normalized))!;
+  }
+
+  if (game.status !== 'LOBBY') {
+    throw new GameError('GAME_NOT_JOINABLE', 409, 'La partida ya ha comenzado');
+  }
+  if (game.players.length >= game.maxPlayers) {
+    throw new GameError('GAME_FULL', 409, 'La partida está completa');
+  }
+
+  const seatOrder = game.players.length;
+  await prisma.gamePlayer.create({
+    data: {
+      gameId: game.id,
+      userId,
+      displayName: user.name,
+      avatarUrl: user.avatarUrl,
+      seatOrder,
+      color: PLAYER_COLORS[seatOrder % PLAYER_COLORS.length],
+      isHost: false,
+      finalPendingMask: allCategoriesMask(readCategories(game).length),
+    },
+  });
+  await bumpVersion(normalized);
+  if (io) await broadcastGameState(io, normalized);
+
+  return (await getGameState(normalized))!;
+}
+
+export async function updateGameConfig(
+  code: string,
+  hostUserId: string,
+  input: GameConfigInput,
+  io?: SocketIOServer,
+): Promise<PublicGameState> {
+  const normalized = code.toUpperCase();
+  const game = await prisma.game.findUnique({
+    where: { code: normalized },
+    include: stateInclude,
+  });
+  if (!game) throw new GameError('GAME_NOT_FOUND', 404, 'Partida no encontrada');
+  if (game.hostUserId !== hostUserId) {
+    throw new GameError('FORBIDDEN', 403, 'Solo el anfitrión puede configurar');
+  }
+  if (game.status !== 'LOBBY') {
+    throw new GameError('CONFIG_LOCKED', 409, 'Solo se puede configurar en sala de espera');
+  }
+
+  const categories = [...new Set(input.categories)];
+  if (input.maxPlayers < game.players.length) {
+    throw new GameError('MAX_PLAYERS_TOO_LOW', 400, 'Hay más jugadores conectados');
+  }
+
+  await prisma.$transaction([
+    prisma.game.update({
+      where: { code: normalized },
+      data: {
+        provider: input.provider,
+        difficulty: input.difficulty,
+        turnTimeSec: input.turnTimeSec,
+        maxPlayers: input.maxPlayers,
+        categoriesJson: categories,
+        targetWedges: categories.length,
+        stateVersion: { increment: 1 },
+      },
+    }),
+    prisma.gamePlayer.updateMany({
+      where: { gameId: game.id },
+      data: { finalPendingMask: allCategoriesMask(categories.length) },
+    }),
+  ]);
+
+  if (io) await broadcastGameState(io, normalized);
+  return (await getGameState(normalized))!;
+}
+
+export async function applyHostAction(
+  code: string,
+  hostUserId: string,
+  action: 'start' | 'pause' | 'resume' | 'finish',
+  io?: SocketIOServer,
+): Promise<PublicGameState> {
+  const normalized = code.toUpperCase();
+  const game = await prisma.game.findUnique({
+    where: { code: normalized },
+    include: stateInclude,
+  });
+  if (!game) throw new GameError('GAME_NOT_FOUND', 404, 'Partida no encontrada');
+  if (game.hostUserId !== hostUserId) {
+    throw new GameError('FORBIDDEN', 403, 'Solo el anfitrión puede controlar la partida');
+  }
+
+  const now = new Date();
+  let data: Prisma.GameUpdateInput = {};
+
+  switch (action) {
+    case 'start': {
+      if (game.status !== 'LOBBY') {
+        throw new GameError('INVALID_TRANSITION', 409, 'La partida ya está iniciada');
+      }
+      if (game.players.length < 2) {
+        throw new GameError('MIN_PLAYERS_REQUIRED', 400, 'Se necesitan al menos 2 jugadores');
+      }
+      const first = [...game.players].sort((a, b) => a.seatOrder - b.seatOrder)[0];
+      data = {
+        status: 'ACTIVE',
+        phase: 'TURN_ROLL',
+        currentTurnPlayerId: first.id,
+        startedAt: now,
+      };
+      break;
+    }
+    case 'pause': {
+      if (game.status !== 'ACTIVE') {
+        throw new GameError('INVALID_TRANSITION', 409, 'Solo se puede pausar una partida activa');
+      }
+      data = { status: 'PAUSED' };
+      break;
+    }
+    case 'resume': {
+      if (game.status !== 'PAUSED') {
+        throw new GameError('INVALID_TRANSITION', 409, 'La partida no está pausada');
+      }
+      data = { status: 'ACTIVE' };
+      break;
+    }
+    case 'finish': {
+      if (game.status === 'FINISHED' || game.status === 'CANCELLED') {
+        throw new GameError('INVALID_TRANSITION', 409, 'La partida ya ha finalizado');
+      }
+      data = { status: 'FINISHED', phase: 'GAME_OVER', endedAt: now };
+      break;
+    }
+  }
+
+  await prisma.game.update({
+    where: { code: normalized },
+    data: { ...data, stateVersion: { increment: 1 } },
+  });
+  if (io) await broadcastGameState(io, normalized);
+  return (await getGameState(normalized))!;
+}
+
+export async function setPlayerConnection(
+  code: string,
+  userId: string,
+  connected: boolean,
+  io?: SocketIOServer,
+): Promise<void> {
+  const result = await prisma.gamePlayer.updateMany({
+    where: {
+      game: { code: code.toUpperCase() },
+      userId,
+    },
+    data: { isConnected: connected, lastSeenAt: new Date() },
+  });
+  if (result.count > 0) {
+    await bumpVersion(code.toUpperCase());
+    if (io) await broadcastGameState(io, code.toUpperCase());
+  }
+}

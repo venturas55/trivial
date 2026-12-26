@@ -1,4 +1,7 @@
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+export const PUBLIC_URL = (
+  import.meta.env.VITE_PUBLIC_URL ?? window.location.origin
+).replace(/\/$/, '');
 
 export type HealthResponse = {
   ok: boolean;
@@ -37,7 +40,58 @@ export type InfoResponse = {
   name: string;
   phase: string;
   auth: { googleEnabled: boolean };
+  realtime: string;
+  categories: Category[];
   translationProvider: string;
+};
+
+export type Category = { id: string; label: string; color: string };
+
+export type GamePlayerState = {
+  id: string;
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  seatOrder: number;
+  color: string;
+  isHost: boolean;
+  isConnected: boolean;
+  boardPosition: number;
+  wedgesMask: number;
+  finalPendingMask: number;
+  questionsAnswered: number;
+  questionsCorrect: number;
+  bestStreak: number;
+};
+
+export type GameState = {
+  code: string;
+  status: 'LOBBY' | 'ACTIVE' | 'PAUSED' | 'FINISHED' | 'CANCELLED';
+  phase: string;
+  stateVersion: number;
+  hostUserId: string;
+  currentTurnPlayerId: string | null;
+  startedAt: string | null;
+  endedAt: string | null;
+  config: {
+    provider: 'THE_TRIVIA_API' | 'OPENTDB';
+    difficulty: 'EASY' | 'MEDIUM' | 'HARD' | 'RANDOM';
+    language: string;
+    turnTimeSec: number;
+    maxPlayers: number;
+    targetWedges: number;
+    winCondition: string;
+    categories: Category[];
+  };
+  players: GamePlayerState[];
+};
+
+export type GameConfigInput = {
+  turnTimeSec: number;
+  difficulty: GameState['config']['difficulty'];
+  provider: GameState['config']['provider'];
+  maxPlayers: number;
+  categories: string[];
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<Response> {
@@ -68,4 +122,66 @@ export async function fetchMe(): Promise<MeResponse | null> {
 
 export async function logout(): Promise<void> {
   await request('/api/auth/logout', { method: 'POST' });
+}
+
+export async function createGame(
+  config?: Partial<GameConfigInput>,
+): Promise<GameState> {
+  const res = await request('/api/games', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(config ?? {}),
+  });
+  if (!res.ok) throw new Error(await errorMessage(res, 'No se pudo crear la partida'));
+  return (await res.json()) as GameState;
+}
+
+export async function fetchGame(code: string): Promise<GameState | null> {
+  const res = await request(`/api/games/${encodeURIComponent(code)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(await errorMessage(res, 'No se pudo cargar la partida'));
+  return (await res.json()) as GameState;
+}
+
+export async function joinGame(code: string): Promise<GameState> {
+  const res = await request(`/api/games/${encodeURIComponent(code)}/join`, {
+    method: 'POST',
+  });
+  if (!res.ok) throw new Error(await errorMessage(res, 'No se pudo unir'));
+  return (await res.json()) as GameState;
+}
+
+export async function updateGameConfig(
+  code: string,
+  config: GameConfigInput,
+): Promise<GameState> {
+  const res = await request(`/api/games/${encodeURIComponent(code)}/config`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(config),
+  });
+  if (!res.ok) throw new Error(await errorMessage(res, 'No se pudo actualizar la configuración'));
+  return (await res.json()) as GameState;
+}
+
+export async function gameAction(
+  code: string,
+  action: 'start' | 'pause' | 'resume' | 'finish',
+): Promise<GameState> {
+  const res = await request(`/api/games/${encodeURIComponent(code)}/actions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action }),
+  });
+  if (!res.ok) throw new Error(await errorMessage(res, 'No se pudo ejecutar la acción'));
+  return (await res.json()) as GameState;
+}
+
+async function errorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const data = (await res.json()) as { message?: string; error?: string };
+    return data.message ?? data.error ?? fallback;
+  } catch {
+    return fallback;
+  }
 }

@@ -2,7 +2,9 @@ FROM node:20-alpine AS build
 WORKDIR /app
 
 ARG VITE_API_URL=http://localhost:3000
+ARG VITE_PUBLIC_URL=http://localhost:5173
 ENV VITE_API_URL=$VITE_API_URL
+ENV VITE_PUBLIC_URL=$VITE_PUBLIC_URL
 
 COPY package.json package-lock.json* ./
 RUN npm install

@@ -1,0 +1,3 @@
+﻿-- AlterTable
+ALTER TABLE `Game` ADD COLUMN `categoriesJson` JSON NOT NULL,
+    ADD COLUMN `winCondition` VARCHAR(191) NOT NULL DEFAULT 'WEDGES_AND_CENTER';

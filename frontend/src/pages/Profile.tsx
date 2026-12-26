@@ -62,6 +62,9 @@ export function Profile() {
       hardest && hardest !== strongest
         ? `Categoría con más fallos: ${CATEGORY_LABELS[hardest.category] ?? hardest.category}.`
         : null,
+      me.curiosities.mostFailedQuestion
+        ? `Pregunta más fallada: “${me.curiosities.mostFailedQuestion.prompt}” (${me.curiosities.mostFailedQuestion.failures} fallos).`
+        : null,
     ].filter((item): item is string => Boolean(item));
   }, [me]);
 
@@ -136,7 +139,9 @@ export function Profile() {
                     <span className="muted small">{formatDate(game.endedAt ?? game.createdAt)}</span>
                   </div>
                   <div className="history-result">
-                    <span className="pill">{STATUS_LABELS[game.status] ?? game.status}</span>
+                    <span className={`pill ${game.won ? 'ok-pill' : ''}`}>
+                      {game.won ? 'Victoria' : STATUS_LABELS[game.status] ?? game.status}
+                    </span>
                     <span className="muted small">
                       {game.questionsCorrect}/{game.questionsAnswered} aciertos
                     </span>

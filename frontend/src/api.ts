@@ -44,6 +44,13 @@ export type MeResponse = {
   user: UserProfile;
   stats: PlayerStats;
   categoryStats: CategoryStats[];
+  curiosities: {
+    mostFailedQuestion: {
+      prompt: string;
+      category: string;
+      failures: number;
+    } | null;
+  };
 };
 
 export type HistoryGame = {
@@ -61,6 +68,7 @@ export type HistoryGame = {
   questionsAnswered: number;
   questionsCorrect: number;
   bestStreak: number;
+  won: boolean;
 };
 
 export type InfoResponse = {

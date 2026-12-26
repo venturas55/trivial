@@ -21,6 +21,9 @@ validación con datos reales queda reservada al entorno VPS, según el plan.
 - La pantalla principal muestra el resumen disponible de la cuenta.
 - Ruta `/profile` con perfil, tarjetas de métricas, estadísticas por categoría,
   curiosidades e historial reciente.
+- Curiosidad de pregunta más fallada calculada desde `Answer` agrupando por
+  pregunta.
+- El historial marca las partidas ganadas por el usuario.
 - `/api/me/history` conserva el historial de las últimas 20 participaciones.
 
 ## Pendiente

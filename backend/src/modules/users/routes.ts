@@ -17,6 +17,19 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       where: { userId: user.id },
       orderBy: { questionsAnswered: 'desc' },
     });
+    const failedQuestions = await prisma.answer.groupBy({
+      by: ['questionUsedId'],
+      where: { userId: user.id, isCorrect: false },
+      _count: { questionUsedId: true },
+      orderBy: { _count: { questionUsedId: 'desc' } },
+      take: 1,
+    });
+    const mostFailedQuestion = failedQuestions[0]
+      ? await prisma.questionUsed.findUnique({
+          where: { id: failedQuestions[0].questionUsedId },
+          select: { prompt: true, category: true },
+        })
+      : null;
     const baseStats = stats ?? {
       gamesPlayed: 0,
       gamesWon: 0,
@@ -48,6 +61,15 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
             : null,
       },
       categoryStats,
+      curiosities: {
+        mostFailedQuestion: mostFailedQuestion
+          ? {
+              prompt: mostFailedQuestion.prompt,
+              category: mostFailedQuestion.category,
+              failures: failedQuestions[0]._count.questionUsedId,
+            }
+          : null,
+      },
     };
   });
 
@@ -86,6 +108,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
             createdAt: true,
             startedAt: true,
             endedAt: true,
+            winnerPlayerId: true,
           },
         },
       },
@@ -97,6 +120,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         position: p.boardPosition,
         wedgesMask: p.wedgesMask,
         finalPendingMask: p.finalPendingMask,
+        won: p.game.winnerPlayerId === user.id,
         questionsAnswered: p.questionsAnswered,
         questionsCorrect: p.questionsCorrect,
         bestStreak: p.bestStreak,

@@ -47,6 +47,7 @@ export async function selectQuestion(
         categories,
         difficulty,
         limit: 40,
+        excludedHashes,
       });
       const candidate = batch.find(
         (q) =>

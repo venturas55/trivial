@@ -84,6 +84,8 @@ export type PublicGameState = {
   status: GameStatus;
   phase: string;
   stateVersion: number;
+  /** Hora del servidor: permite al cliente corregir un reloj desajustado. */
+  serverTime: string;
   hostUserId: string;
   currentTurnPlayerId: string | null;
   winnerPlayerId: string | null;
@@ -150,6 +152,7 @@ export function serializeGame(
     status: game.status,
     phase: game.phase,
     stateVersion: game.stateVersion,
+    serverTime: new Date().toISOString(),
     hostUserId: game.hostUserId,
     currentTurnPlayerId: game.currentTurnPlayerId,
     winnerPlayerId: game.winnerPlayerId,
@@ -442,14 +445,30 @@ export async function applyHostAction(
       if (game.status !== 'ACTIVE') {
         throw new GameError('INVALID_TRANSITION', 409, 'Solo se puede pausar una partida activa');
       }
-      data = { status: 'PAUSED' };
+      data = { status: 'PAUSED', pausedAt: now };
       break;
     }
     case 'resume': {
       if (game.status !== 'PAUSED') {
         throw new GameError('INVALID_TRANSITION', 409, 'La partida no está pausada');
       }
-      data = { status: 'ACTIVE' };
+      // Desplaza la pregunta activa el tiempo que ha durado la pausa.
+      if (game.pausedAt && game.currentQuestionId) {
+        const pausedMs = now.getTime() - game.pausedAt.getTime();
+        const activeTurn = await prisma.gameTurn.findFirst({
+          where: { gameId: game.id, questionId: game.currentQuestionId, result: null },
+        });
+        if (activeTurn?.deadlineAt) {
+          await prisma.gameTurn.update({
+            where: { id: activeTurn.id },
+            data: {
+              startedAt: new Date(activeTurn.startedAt.getTime() + pausedMs),
+              deadlineAt: new Date(activeTurn.deadlineAt.getTime() + pausedMs),
+            },
+          });
+        }
+      }
+      data = { status: 'ACTIVE', pausedAt: null };
       break;
     }
     case 'finish': {
@@ -490,6 +509,14 @@ export async function deleteLobbyGame(
   await prisma.game.delete({ where: { id: game.id } });
   io?.to(`game:${normalized}`).emit('game:deleted', {
     message: 'El anfitrión ha borrado la partida',
+  });
+}
+
+/** Tras un reinicio no hay sockets: cada jugador vuelve a marcarse al reconectar. */
+export async function resetConnections(): Promise<void> {
+  await prisma.gamePlayer.updateMany({
+    where: { isConnected: true, game: { status: { in: ['LOBBY', 'ACTIVE', 'PAUSED'] } } },
+    data: { isConnected: false },
   });
 }
 

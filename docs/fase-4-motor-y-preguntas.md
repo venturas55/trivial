@@ -16,8 +16,9 @@ Partida realmente jugable: turnos, dado, movimiento, quesitos, fase final en la 
 - **Timeout servidor:** `setTimeout` por pregunta + comprobación autoritativa de `deadlineAt` al responder/tirar (recupera estados tras reinicios).
 - **Pausa:** detiene el temporizador, guarda `pausedAt`; al reanudar desplaza `deadlineAt` el tiempo pausado.
 - **Victoria (regla confirmada):** acierto de quesito -> `wedgesMask`; al llegar al centro con todos los quesitos -> acierto limpia un bit de `finalPendingMask`; si falla pasa turno y conserva pendientes; al llegar a `0` -> `FINISHED` + `winnerPlayerId`.
-- **Desconexiones:** al quedarse sin conexión el jugador que debía tirar el dado, el turno pasa al siguiente jugador conectado; si se desconecta durante una pregunta activa, el temporizador sigue y al reconectar recibe de nuevo la pregunta (`sendActiveQuestionToUser`).
-- Ya en el centro, cada turno continúa con las categorías pendientes.
+- **Desconexiones:** si el jugador que debía tirar o elegir casilla no vuelve en 10 segundos, su tirada se descarta y el turno pasa al siguiente jugador conectado, que empieza lanzando el dado; si se desconecta durante una pregunta activa, el temporizador sigue y al reconectar recibe de nuevo la pregunta (`sendActiveQuestionToUser`).
+- Ya en el centro, el jugador sigue respondiendo categorías pendientes mientras acierte; al fallar pasa el turno y conserva el progreso.
+- **Concurrencia:** las acciones de cada partida se procesan de una en una (`withGameLock`, en memoria: una sola instancia de backend).
 
 ## Preguntas y traducción (`backend/src/modules/questions/`)
 - Proveedor v1: **The Trivia API** (`/v2/questions`), con filtro real por `categories` y `difficulties`, `limit<=50`, solo `text_choice` de 4 opciones.

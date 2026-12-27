@@ -377,7 +377,8 @@ select, input {
   text-align: left;
   cursor: pointer;
 }
-.move-option:hover { border-color: var(--accent); background: #f7f2e8; }
+.move-option:disabled { opacity: 0.6; cursor: wait; }
+.move-option:hover:not(:disabled) { border-color: var(--accent); background: #f7f2e8; }
 .move-option span { color: var(--muted); font-size: 13px; }
 .move-option em { grid-column: 1 / -1; color: var(--accent2); font-size: 12px; font-style: normal; font-weight: 700; }
 @keyframes dice-roll {
@@ -388,6 +389,9 @@ select, input {
 
 @media (max-width: 960px) {
   .active-game { grid-template-columns: 1fr; }
+  /* En el móvil, el dado y la pregunta van antes que el tablero: no hay que buscarlos. */
+  .mobile-view .active-side { display: contents; }
+  .mobile-view .question-panel { order: -1; }
   .board-svg { max-width: 460px; }
 }
 @media (max-width: 720px) {

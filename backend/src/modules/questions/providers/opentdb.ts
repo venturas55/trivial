@@ -38,6 +38,13 @@ let sessionToken: string | null = null;
 let queue: Promise<void> = Promise.resolve();
 let lastRequestAt = 0;
 
+/** OpenTDB responde "sin resultados" si se piden más preguntas de las que tiene. */
+const MAX_BATCH = 20;
+const MIN_BATCH = 5;
+
+/** Preguntas ya descargadas: evita gastar una petición (5 s de espera) en cada turno. */
+const pool = new Map<string, NormalizedQuestion[]>();
+
 function mapDifficulty(value?: string): Exclude<Difficulty, 'RANDOM'> {
   if (value === 'easy') return 'EASY';
   if (value === 'hard') return 'HARD';
@@ -126,25 +133,52 @@ async function requestSessionToken(): Promise<string> {
   return body.token;
 }
 
-async function fetchBatch(query: ProviderQuery, token: string): Promise<OpenTdbResponse> {
-  const requestedCategory = query.categories[0] ?? 'entertainment';
+/** Saca del lote la primera pregunta no usada y guarda el resto para los siguientes turnos. */
+function takeFromPool(
+  key: string,
+  questions: NormalizedQuestion[],
+  excluded: Set<string> | undefined,
+): NormalizedQuestion | undefined {
+  const index = questions.findIndex((q) => !excluded?.has(q.normalizedHash));
+  if (index < 0) return undefined;
+  pool.set(key, questions.slice(index + 1));
+  return questions[index];
+}
+
+function pickRandom<T>(items: T[]): T | undefined {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+async function fetchBatch(
+  requestedCategory: string,
+  difficulty: Difficulty,
+  amount: number,
+  token: string,
+): Promise<OpenTdbResponse> {
   const categoryIds = CANONICAL_TO_OPENTDB[requestedCategory] ?? [];
   const url = new URL('/api.php', `${env.OPENTDB_BASE_URL.replace(/\/+$/, '')}/`);
-  url.searchParams.set('amount', String(Math.min(50, Math.max(1, query.limit))));
-  url.searchParams.set('category', String(categoryIds[0] ?? 9));
+  url.searchParams.set('amount', String(amount));
+  url.searchParams.set('category', String(pickRandom(categoryIds) ?? 9));
   url.searchParams.set('type', 'multiple');
   url.searchParams.set('encode', 'url3986');
   url.searchParams.set('token', token);
-  if (query.difficulty !== 'RANDOM') url.searchParams.set('difficulty', query.difficulty.toLowerCase());
+  if (difficulty !== 'RANDOM') url.searchParams.set('difficulty', difficulty.toLowerCase());
   return requestJson(url);
 }
 
 export const openTdbProvider: QuestionProviderAdapter = {
   provider: 'OPENTDB',
   async fetchQuestions(query): Promise<NormalizedQuestion[]> {
+    const requestedCategory = pickRandom(query.categories) ?? 'entertainment';
+    const poolKey = `${requestedCategory}|${query.difficulty}`;
+    const stored = pool.get(poolKey) ?? [];
+    const ready = takeFromPool(poolKey, stored, query.excludedHashes);
+    if (ready) return [ready];
+
+    let amount = Math.min(MAX_BATCH, Math.max(1, query.limit));
     let token = sessionToken ?? (await requestSessionToken());
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const body = await fetchBatch(query, token);
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const body = await fetchBatch(requestedCategory, query.difficulty, amount, token);
       if (body.response_code === 3 || body.response_code === 4) {
         sessionToken = null;
         token = await requestSessionToken();
@@ -154,14 +188,19 @@ export const openTdbProvider: QuestionProviderAdapter = {
         await new Promise((resolve) => setTimeout(resolve, 5_000));
         continue;
       }
-      if (body.response_code === 1) return [];
+      if (body.response_code === 1) {
+        if (amount <= MIN_BATCH) return [];
+        amount = MIN_BATCH;
+        continue;
+      }
       if (body.response_code !== 0 || !Array.isArray(body.results)) {
         throw new Error(`OpenTDB response_code=${body.response_code ?? 'n/a'}`);
       }
-      const requestedCategory = query.categories[0] ?? 'entertainment';
-      return body.results
+      const questions = body.results
         .map((question) => normalizeOpenTdbQuestion(question, requestedCategory))
         .filter((question): question is NormalizedQuestion => question !== null);
+      const first = takeFromPool(poolKey, questions, query.excludedHashes);
+      return first ? [first] : [];
     }
     throw new Error('OpenTDB mantiene el rate limit; inténtalo de nuevo');
   },

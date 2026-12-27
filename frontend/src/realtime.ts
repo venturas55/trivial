@@ -21,6 +21,9 @@ export type GameSocketHandlers = {
   onDeleted?: (message: string) => void;
 };
 
+/** Buscar una pregunta nueva puede tardar varios segundos según el proveedor. */
+const ACK_TIMEOUT_MS = 45_000;
+
 let activeSocket: Socket | null = null;
 
 export function connectGameSocket(
@@ -75,8 +78,10 @@ function emitWithAck<T extends { ok: boolean; message?: string }>(
       reject(new Error('Sin conexión en tiempo real'));
       return;
     }
-    activeSocket.emit(event, payload, (ack: T) => {
-      if (ack?.ok) resolve(ack);
+    // Sin límite, un corte de red dejaría los botones bloqueados para siempre.
+    activeSocket.timeout(ACK_TIMEOUT_MS).emit(event, payload, (err: Error | null, ack: T) => {
+      if (err) reject(new Error('El servidor tarda en responder. Inténtalo de nuevo.'));
+      else if (ack?.ok) resolve(ack);
       else reject(new Error(ack?.message ?? 'Acción rechazada'));
     });
   });

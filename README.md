@@ -49,7 +49,7 @@ Servicios:
 
 ### Prueba en móvil por LAN
 1. Abrir la pantalla del anfitrión en `http://<IP-LAN>:3000` (mismo origen que la API; dejar `VITE_API_URL` y `VITE_PUBLIC_URL` vacíos en `.env`).
-2. Registrar `http://<IP-LAN>:3000/api/auth/google/callback` como URI autorizado en Google Cloud Console y ajustar `GOOGLE_CALLBACK_URL` y `FRONTEND_URL` a `http://<IP-LAN>:3000`.
+2. Google no admite direcciones IP como URI de redirección (solo `localhost` o un dominio): para entrar desde el móvil hace falta un dominio con HTTPS, como el del VPS.
 3. Escanear el QR desde el móvil en la misma red: apunta a `http://<IP-LAN>:3000/play/<CODE>`.
 
 ## Migraciones
@@ -69,6 +69,8 @@ docker compose down
 ```bash
 cd backend
 npm install
+# Crear backend/.env a partir de ../.env.example, con DATABASE_URL apuntando a localhost
+npm run db:deploy
 npm run dev
 ```
 

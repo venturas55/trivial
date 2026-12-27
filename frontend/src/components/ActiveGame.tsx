@@ -14,7 +14,8 @@ type Props = {
   question: PrivateQuestionView | null;
   feedback: AnswerFeedback | null;
   onFeedback: (result: AnswerFeedback | null) => void;
-  onError: (message: string) => void;
+  clockOffset: number;
+  onError: (message: string | null) => void;
   onHostAction: (action: 'pause' | 'resume' | 'finish') => Promise<void>;
   busy: boolean;
 };
@@ -37,12 +38,21 @@ function categoryColor(state: GameState, id: string | null): string {
   return state.config.categories.find((c) => c.id === id)?.color ?? '#457b9d';
 }
 
+const PHASE_LABEL: Record<string, string> = {
+  TURN_ROLL: 'Tirar el dado',
+  TURN_MOVE: 'Elegir casilla',
+  QUESTION: 'Pregunta',
+  CENTER_QUESTION: 'Pregunta central',
+  GAME_OVER: 'Fin de la partida',
+};
+
 export function ActiveGame({
   state,
   meUserId,
   isHost,
   question,
   feedback,
+  clockOffset,
   onFeedback,
   onError,
   onHostAction,
@@ -51,6 +61,7 @@ export function ActiveGame({
   const [now, setNow] = useState(Date.now());
   const [submitting, setSubmitting] = useState(false);
   const [rolling, setRolling] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
 
   useEffect(() => {
@@ -58,9 +69,12 @@ export function ActiveGame({
     return () => clearInterval(timer);
   }, []);
 
-  const deadline = question?.deadlineAt ?? state.currentTurn?.question?.deadlineAt ?? null;
+  useEffect(() => setSelected(null), [question?.id]);
+
+  // El estado público manda: tras una pausa trae el plazo ya desplazado.
+  const deadline = state.currentTurn?.question?.deadlineAt ?? question?.deadlineAt ?? null;
   const totalSec = question?.timeSec ?? state.currentTurn?.question?.timeSec ?? state.config.turnTimeSec;
-  const remainingMs = deadline ? Math.max(0, new Date(deadline).getTime() - now) : 0;
+  const remainingMs = deadline ? Math.max(0, new Date(deadline).getTime() - (now + clockOffset)) : 0;
   const remainingSec = Math.ceil(remainingMs / 1000);
   const timerPct = Math.min(100, Math.max(0, (remainingMs / (totalSec * 1000)) * 100));
 
@@ -71,8 +85,15 @@ export function ActiveGame({
   const canMove = state.status === 'ACTIVE' && state.phase === 'TURN_MOVE' && isMyTurn;
   const moveOptions = state.currentTurn?.moveOptions ?? [];
 
+  const atCenter =
+    activePlayer?.boardPosition === 36 &&
+    countBits(activePlayer.wedgesMask) >= state.config.targetWedges;
+  const rollLabel = atCenter ? 'Siguiente pregunta central' : 'Lanzar dado';
+  const rollingLabel = atCenter ? 'Buscando pregunta...' : 'Lanzando...';
+
   const handleRoll = async () => {
     setRolling(true);
+    onError(null);
     onFeedback(null);
     try {
       await new Promise((resolve) => setTimeout(resolve, 900));
@@ -85,10 +106,15 @@ export function ActiveGame({
   };
 
   const handleMove = async (position: number) => {
+    if (moving) return;
+    setMoving(true);
+    onError(null);
     try {
       await emitMove(position);
     } catch (e) {
       onError(e instanceof Error ? e.message : 'No se pudo mover la ficha');
+    } finally {
+      setMoving(false);
     }
   };
 
@@ -125,7 +151,7 @@ export function ActiveGame({
                     ? `Turno de ${activePlayer.displayName}`
                     : 'Esperando jugadores'}
               </strong>
-              <span className="pill">{state.phase}</span>
+              <span className="pill">{PHASE_LABEL[state.phase] ?? state.phase}</span>
             </div>
 
             {deadline && state.status === 'ACTIVE' && state.currentTurn?.question && (
@@ -169,7 +195,7 @@ export function ActiveGame({
             {canRoll && (
               <button className="btn btn-primary dice-button" type="button" disabled={rolling} onClick={handleRoll}>
                 <span className={rolling ? 'dice-face dice-rolling' : 'dice-face'}>🎲</span>
-                {rolling ? 'Lanzando...' : 'Lanzar dado'}
+                {rolling ? rollingLabel : rollLabel}
               </button>
             )}
 
@@ -182,6 +208,7 @@ export function ActiveGame({
                       className="move-option"
                       type="button"
                       key={option.position}
+                      disabled={moving}
                       onClick={() => handleMove(option.position)}
                     >
                       <strong>Casilla {option.position + 1}</strong>
@@ -238,7 +265,7 @@ export function ActiveGame({
           </div>
         </section>
 
-        {(!isHost || (isMyTurn && question)) && (
+        {(!isHost || (isMyTurn && question) || (feedback && !canRoll && !canMove)) && (
           <section className="panel question-panel">
             {state.status === 'FINISHED' ? (
               <div className="notice ok-box">
@@ -261,7 +288,7 @@ export function ActiveGame({
                 {feedback.correctAnswer && <p>Respuesta correcta: {feedback.correctAnswer}</p>}
                 {feedback.earnedWedge && <p>🎉 ¡Has conseguido un quesito!</p>}
                 {feedback.clearedCenterCategory && (
-                  <p>✅ Categoría central completada: {feedback.clearedCenterCategory}</p>
+                  <p>✅ Categoría central completada: {categoryLabel(state, feedback.clearedCenterCategory)}</p>
                 )}
                 {feedback.responseMs != null && (
                   <p className="small">Tiempo: {(feedback.responseMs / 1000).toFixed(1)} s</p>
@@ -322,6 +349,7 @@ export function ActiveGame({
                       className="move-option"
                       type="button"
                       key={option.position}
+                      disabled={moving}
                       onClick={() => handleMove(option.position)}
                     >
                       <strong>Casilla {option.position + 1}</strong>
@@ -337,12 +365,19 @@ export function ActiveGame({
               <div className="roll-card">
                 <h2>¡Es tu turno!</h2>
                 {feedback && (
-                  <p>{feedback.result === 'CORRECT' ? '¡Correcto!' : 'Vuelve a tirar.'} {feedback.correctAnswer}</p>
+                  <p>
+                    {feedback.result === 'CORRECT' ? '¡Correcto!' : 'Has fallado, pero repites tirada.'}
+                    {feedback.correctAnswer && ` Respuesta: ${feedback.correctAnswer}`}
+                  </p>
                 )}
-                <p className="muted">Tira el dado para moverte y recibir tu pregunta.</p>
+                <p className="muted">
+                  {atCenter
+                    ? 'Estás en la central: responde las categorías que te faltan.'
+                    : 'Tira el dado para moverte y recibir tu pregunta.'}
+                </p>
                 <button className="btn btn-primary btn-lg dice-button" type="button" disabled={rolling} onClick={handleRoll}>
                   <span className={rolling ? 'dice-face dice-rolling' : 'dice-face'}>🎲</span>
-                  {rolling ? 'Lanzando...' : 'Lanzar dado'}
+                  {rolling ? rollingLabel : rollLabel}
                 </button>
               </div>
             ) : (

@@ -111,7 +111,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
         position: p.boardPosition,
         wedgesMask: p.wedgesMask,
         finalPendingMask: p.finalPendingMask,
-        won: p.game.winnerPlayerId === user.id,
+        won: p.game.winnerPlayerId === p.id,
         questionsAnswered: p.questionsAnswered,
         questionsCorrect: p.questionsCorrect,
         bestStreak: p.bestStreak,

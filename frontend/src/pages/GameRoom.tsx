@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -38,6 +38,16 @@ function configFromState(state: GameState): GameConfigInput {
   };
 }
 
+function sameConfig(a: GameConfigInput, b: GameConfigInput): boolean {
+  return (
+    a.turnTimeSec === b.turnTimeSec &&
+    a.difficulty === b.difficulty &&
+    a.provider === b.provider &&
+    a.maxPlayers === b.maxPlayers &&
+    a.categories.join() === b.categories.join()
+  );
+}
+
 export function GameRoom({ mode }: Props) {
   const { code = '' } = useParams();
   const navigate = useNavigate();
@@ -51,6 +61,25 @@ export function GameRoom({ mode }: Props) {
   const [question, setQuestion] = useState<PrivateQuestionView | null>(null);
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
 
+  const [clockOffset, setClockOffset] = useState(0);
+  const latest = useRef<GameState | null>(null);
+
+  /** Aplica un estado del servidor, ignorando los que lleguen desordenados. */
+  const applyState = useCallback((next: GameState) => {
+    const previous = latest.current;
+    if (previous && previous.code === next.code && next.stateVersion < previous.stateVersion) return;
+    latest.current = next;
+    setState(next);
+    setClockOffset(new Date(next.serverTime).getTime() - Date.now());
+    // Solo se repone el borrador si la configuración guardada ha cambiado: que entre
+    // un jugador no debe borrar lo que el anfitrión está editando.
+    const saved = configFromState(next);
+    if (!previous || !sameConfig(configFromState(previous), saved)) setDraft(saved);
+    const activeQuestionId = next.currentTurn?.question?.id;
+    setQuestion((current) => (current && current.id === activeQuestionId ? current : null));
+    if (next.phase === 'TURN_ROLL' || next.status === 'LOBBY') setFeedback(null);
+  }, []);
+
   const loadInitial = useCallback(async () => {
     if (!me) return;
     try {
@@ -61,15 +90,13 @@ export function GameRoom({ mode }: Props) {
         return;
       }
       const isPlayer = game.players.some((p) => p.userId === me.user.id);
-      if (!isPlayer && game.status === 'LOBBY') {
-        game = await joinGame(code);
-      }
-      setState(game);
-      setDraft(configFromState(game));
+      // Si la partida ya empezó, el servidor lo rechaza con un mensaje claro.
+      if (!isPlayer) game = await joinGame(code);
+      applyState(game);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Error al cargar la partida');
     }
-  }, [code, me]);
+  }, [applyState, code, me]);
 
   useEffect(() => {
     if (!authLoading) void loadInitial();
@@ -78,15 +105,9 @@ export function GameRoom({ mode }: Props) {
   useEffect(() => {
     if (!me || !state || !state.players.some((p) => p.userId === me.user.id)) return;
     const disconnect = connectGameSocket(code, {
-      onState: (next) => {
-        setState(next);
-        setDraft(configFromState(next));
-        if (next.phase === 'TURN_ROLL' || next.status === 'LOBBY') {
-          setQuestion(null);
-          setFeedback(null);
-        }
-      },
+      onState: applyState,
       onQuestion: (next) => {
+        setError(null);
         setFeedback(null);
         setQuestion(next);
       },
@@ -95,7 +116,10 @@ export function GameRoom({ mode }: Props) {
         setFeedback(result);
       },
       onError: (message) => setError(message),
-      onConnection: setConnected,
+      onConnection: (online) => {
+        setConnected(online);
+        if (online) setError(null);
+      },
       onDeleted: (message) => {
         setError(message);
         navigate('/');
@@ -113,8 +137,11 @@ export function GameRoom({ mode }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const next = await gameAction(code, action);
-      setState(next);
+      // Iniciar aplica también los cambios de configuración sin guardar.
+      if (action === 'start' && draft && state && !sameConfig(draft, configFromState(state))) {
+        applyState(await updateGameConfig(code, draft));
+      }
+      applyState(await gameAction(code, action));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo ejecutar la acción');
     } finally {
@@ -127,9 +154,7 @@ export function GameRoom({ mode }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const next = await updateGameConfig(code, draft);
-      setState(next);
-      setDraft(configFromState(next));
+      applyState(await updateGameConfig(code, draft));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar');
     } finally {
@@ -398,8 +423,9 @@ export function GameRoom({ mode }: Props) {
             isHost={isHost}
             question={question}
             feedback={feedback}
+            clockOffset={clockOffset}
             onFeedback={setFeedback}
-            onError={(message) => setError(message)}
+            onError={setError}
             onHostAction={handleAction}
             busy={busy}
           />

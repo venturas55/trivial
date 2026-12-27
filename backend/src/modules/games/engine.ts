@@ -31,6 +31,28 @@ type AnswerPayload = {
 
 const questionTimers = new Map<string, NodeJS.Timeout>();
 
+/** Margen para recargar la página o recuperar la red antes de perder el turno. */
+const TURN_GRACE_MS = 10_000;
+const turnCheckTimers = new Map<string, NodeJS.Timeout>();
+
+/**
+ * Serializa las acciones de cada partida: evita que un doble toque o una respuesta
+ * que coincide con el fin del tiempo se procesen dos veces.
+ */
+const gameLocks = new Map<string, Promise<unknown>>();
+
+async function withGameLock<T>(code: string, task: () => Promise<T>): Promise<T> {
+  const key = code.toUpperCase();
+  const previous = gameLocks.get(key) ?? Promise.resolve();
+  const current = previous.catch(() => undefined).then(task);
+  gameLocks.set(key, current);
+  try {
+    return await current;
+  } finally {
+    if (gameLocks.get(key) === current) gameLocks.delete(key);
+  }
+}
+
 function clearTimer(code: string): void {
   const key = code.toUpperCase();
   const timer = questionTimers.get(key);
@@ -188,8 +210,10 @@ async function applyResolution(
     }
   }
 
+  // En la central se sigue respondiendo hasta fallar; en el anillo repite la casilla especial.
   const rollAgain =
-    !winner && !turn.isCenter && boardTileAt(player.boardPosition, categories).isRollAgain;
+    !winner &&
+    (turn.isCenter ? isCorrect : boardTileAt(player.boardPosition, categories).isRollAgain);
   const nextPlayerId = winner
     ? null
     : rollAgain
@@ -228,7 +252,7 @@ async function applyResolution(
       where: { id: player.id },
       data: {
         questionsAnswered: { increment: 1 },
-        questionsCorrect: isCorrect ? { increment: 1 } : 0,
+        questionsCorrect: isCorrect ? { increment: 1 } : undefined,
         correctStreak: newStreak,
         bestStreak: Math.max(player.bestStreak, newStreak),
         wedgesMask: newWedgesMask,
@@ -322,7 +346,11 @@ async function applyResolution(
 }
 
 /** Resuelve por timeout si la pregunta activa ya expiró (útil tras reinicios). */
-export async function resolveExpired(io: SocketIOServer, code: string): Promise<void> {
+export function resolveExpired(io: SocketIOServer, code: string): Promise<void> {
+  return withGameLock(code, () => resolveExpiredLocked(io, code));
+}
+
+async function resolveExpiredLocked(io: SocketIOServer, code: string): Promise<void> {
   const live = await loadLiveTurn(code.toUpperCase());
   if (!live) return;
   if (live.game.status !== 'ACTIVE' || live.game.pausedAt) {
@@ -410,13 +438,17 @@ async function activateQuestion(
 }
 
 /** Lanzar el dado. El jugador elige la casilla después en fase TURN_MOVE. */
-export async function rollTurn(
+export function rollTurn(io: SocketIOServer, code: string, userId: string): Promise<void> {
+  return withGameLock(code, () => rollTurnLocked(io, code, userId));
+}
+
+async function rollTurnLocked(
   io: SocketIOServer,
   code: string,
   userId: string,
 ): Promise<void> {
   const key = code.toUpperCase();
-  await resolveExpired(io, key);
+  await resolveExpiredLocked(io, key);
 
   const game = await prisma.game.findUnique({
     where: { code: key },
@@ -478,7 +510,16 @@ export async function rollTurn(
 }
 
 /** Valida y aplica la casilla elegida tras tirar el dado. */
-export async function moveTurn(
+export function moveTurn(
+  io: SocketIOServer,
+  code: string,
+  userId: string,
+  position: number,
+): Promise<void> {
+  return withGameLock(code, () => moveTurnLocked(io, code, userId, position));
+}
+
+async function moveTurnLocked(
   io: SocketIOServer,
   code: string,
   userId: string,
@@ -509,7 +550,11 @@ export async function moveTurn(
   ) {
     throw new GameError('CENTER_LOCKED', 403, 'Necesitas todos los quesitos para entrar en la central');
   }
-  const categoryIndex = categories.indexOf(option.tile.categoryId);
+  const isCenter = Boolean(option.tile.isCenter);
+  const pendingIndex = firstSetBit(player.finalPendingMask & ((1 << categories.length) - 1));
+  const categoryId =
+    isCenter && pendingIndex >= 0 ? categories[pendingIndex] : option.tile.categoryId;
+  const categoryIndex = categories.indexOf(categoryId);
   const isWedge =
     option.tile.isWedge &&
     categoryIndex >= 0 &&
@@ -519,22 +564,31 @@ export async function moveTurn(
     game,
     player,
     turn,
-    option.tile.categoryId,
+    categoryId,
     option.position,
-    Boolean(option.tile.isCenter),
+    isCenter,
     isWedge,
   );
 }
 
 /** Responder a la pregunta activa (solo jugador en turno). */
-export async function submitAnswer(
+export function submitAnswer(
+  io: SocketIOServer,
+  code: string,
+  userId: string,
+  payload: AnswerPayload,
+): Promise<void> {
+  return withGameLock(code, () => submitAnswerLocked(io, code, userId, payload));
+}
+
+async function submitAnswerLocked(
   io: SocketIOServer,
   code: string,
   userId: string,
   payload: AnswerPayload,
 ): Promise<void> {
   const key = code.toUpperCase();
-  await resolveExpired(io, key);
+  await resolveExpiredLocked(io, key);
 
   const live = await loadLiveTurn(key);
   if (!live) throw new GameError('NO_ACTIVE_QUESTION', 409, 'No hay pregunta activa');
@@ -570,7 +624,16 @@ export async function submitAnswer(
   await applyResolution(io, game, turn, question, result, answerGiven, responseMs);
 }
 
-export async function handleHostAction(
+export function handleHostAction(
+  io: SocketIOServer,
+  code: string,
+  hostUserId: string,
+  action: 'start' | 'pause' | 'resume' | 'finish',
+) {
+  return withGameLock(code, () => handleHostActionLocked(io, code, hostUserId, action));
+}
+
+async function handleHostActionLocked(
   io: SocketIOServer,
   code: string,
   hostUserId: string,
@@ -593,37 +656,16 @@ export async function handleHostAction(
     );
   }
 
-  if (action === 'pause') {
-    clearTimer(key);
-    await prisma.game.update({
-      where: { code: key },
-      data: { pausedAt: new Date(), stateVersion: { increment: 1 } },
-    });
-    await broadcastGameState(io, key);
-  }
+  if (action === 'pause') clearTimer(key);
 
   if (action === 'resume') {
-    const game = await prisma.game.findUnique({ where: { code: key } });
-    const pausedAt = game?.pausedAt;
-    if (pausedAt && game?.currentQuestionId) {
-      const pausedMs = Date.now() - pausedAt.getTime();
-      const activeTurn = await prisma.gameTurn.findFirst({
-        where: { gameId: game.id, questionId: game.currentQuestionId, result: null },
-      });
-      if (activeTurn?.deadlineAt) {
-        await prisma.gameTurn.update({
-          where: { id: activeTurn.id },
-          data: { deadlineAt: new Date(activeTurn.deadlineAt.getTime() + pausedMs) },
-        });
-      }
-    }
-    await prisma.game.update({
-      where: { code: key },
-      data: { pausedAt: null, stateVersion: { increment: 1 } },
-    });
-    await broadcastGameState(io, key);
-    await resolveExpired(io, key);
+    await resolveExpiredLocked(io, key);
+    // El plazo ha cambiado: el jugador necesita la pregunta con la nueva hora límite.
+    const current = state.players.find((p) => p.id === state.currentTurnPlayerId);
+    if (current) await sendActiveQuestionToUser(io, key, current.userId);
   }
+
+  if (action === 'start' || action === 'resume') scheduleTurnCheck(io, key);
 
   if (action === 'finish') {
     clearTimer(key);
@@ -649,7 +691,7 @@ export async function sendActiveQuestionToUser(
   scheduleTimeout(io, code, live.turn.deadlineAt!);
 }
 
-/** Marca la desconexión y pasa el turno si el jugador estaba tirando o eligiendo casilla. */
+/** Marca la desconexión; si no vuelve en unos segundos, pierde el turno. */
 export async function handlePlayerDisconnected(
   io: SocketIOServer,
   code: string,
@@ -657,8 +699,25 @@ export async function handlePlayerDisconnected(
 ): Promise<void> {
   const key = code.toUpperCase();
   await setPlayerConnection(key, userId, false, io);
-  await resolveExpired(io, key);
+  scheduleTurnCheck(io, key);
+}
 
+/** Programa la comprobación de que quien tiene el turno sigue conectado. */
+export function scheduleTurnCheck(io: SocketIOServer, code: string): void {
+  const key = code.toUpperCase();
+  const existing = turnCheckTimers.get(key);
+  if (existing) clearTimeout(existing);
+  const timer = setTimeout(() => {
+    turnCheckTimers.delete(key);
+    void withGameLock(key, () => passTurnIfDisconnected(io, key)).catch((err) =>
+      console.warn(`[engine] turno ${key}:`, err),
+    );
+  }, TURN_GRACE_MS);
+  timer.unref?.();
+  turnCheckTimers.set(key, timer);
+}
+
+async function passTurnIfDisconnected(io: SocketIOServer, key: string): Promise<void> {
   const game = await prisma.game.findUnique({
     where: { code: key },
     include: { players: true },
@@ -666,24 +725,26 @@ export async function handlePlayerDisconnected(
   if (
     !game ||
     game.status !== 'ACTIVE' ||
-    game.pausedAt ||
     (game.phase !== 'TURN_ROLL' && game.phase !== 'TURN_MOVE')
   ) return;
 
-  const disconnected = game.players.find((p) => p.userId === userId);
-  if (!disconnected || game.currentTurnPlayerId !== disconnected.id) return;
+  const current = game.players.find((p) => p.id === game.currentTurnPlayerId);
+  if (!current || current.isConnected) return;
+  const next = game.players.find((p) => p.id === nextTurnPlayerId(game, current.id));
+  if (!next || next.id === current.id || !next.isConnected) return;
 
-  const ordered = [...game.players].sort((a, b) => a.seatOrder - b.seatOrder);
-  const currentIndex = ordered.findIndex((p) => p.id === disconnected.id);
-  const next = ordered
-    .slice(currentIndex + 1)
-    .concat(ordered.slice(0, currentIndex))
-    .find((p) => !p.isEliminated && p.isConnected);
-  if (!next || next.id === disconnected.id) return;
-
+  // Una tirada sin mover se descarta: el siguiente jugador empieza lanzando su dado.
+  await prisma.gameTurn.updateMany({
+    where: { gameId: game.id, playerId: current.id, phase: 'TURN_MOVE', result: null },
+    data: { phase: 'RESOLVED', endedAt: new Date() },
+  });
   await prisma.game.update({
     where: { code: key },
-    data: { currentTurnPlayerId: next.id, stateVersion: { increment: 1 } },
+    data: {
+      phase: 'TURN_ROLL',
+      currentTurnPlayerId: next.id,
+      stateVersion: { increment: 1 },
+    },
   });
   await broadcastGameState(io, key);
 }
@@ -691,4 +752,6 @@ export async function handlePlayerDisconnected(
 export function stopAllTimers(): void {
   for (const timer of questionTimers.values()) clearTimeout(timer);
   questionTimers.clear();
+  for (const timer of turnCheckTimers.values()) clearTimeout(timer);
+  turnCheckTimers.clear();
 }

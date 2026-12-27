@@ -168,6 +168,7 @@ export type GameState = {
   status: 'LOBBY' | 'ACTIVE' | 'PAUSED' | 'FINISHED' | 'CANCELLED';
   phase: string;
   stateVersion: number;
+  serverTime: string;
   hostUserId: string;
   currentTurnPlayerId: string | null;
   winnerPlayerId: string | null;

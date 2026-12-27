@@ -8,15 +8,30 @@ import { disconnectPrisma, prisma } from './db/prisma.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { gameRoutes } from './modules/games/routes.js';
 import { stopAllTimers } from './modules/games/engine.js';
+import { resetConnections } from './modules/games/service.js';
 import { CATEGORIES } from './modules/questions/categories.js';
 import { userRoutes } from './modules/users/routes.js';
 import { createRealtime } from './realtime/socket.js';
 import { registerFrontendStatic } from './static.js';
 
-const app = Fastify({ logger: true });
+const app = Fastify({
+  logger: true,
+  // Detrás de Nginx, limita peticiones por la IP real del jugador y no por la del proxy.
+  trustProxy: ['loopback', 'linklocal', 'uniquelocal'],
+});
 const io = createRealtime(app);
 
-await app.register(helmet);
+await app.register(helmet, {
+  contentSecurityPolicy: {
+    directives: {
+      // Avatares de Google.
+      'img-src': ["'self'", 'data:', 'https:'],
+      'connect-src': ["'self'", 'ws:', 'wss:'],
+      // Forzar HTTPS deja la página en blanco al abrirla por http://<IP-LAN>:3000.
+      'upgrade-insecure-requests': env.NODE_ENV === 'production' ? [] : null,
+    },
+  },
+});
 await app.register(cors, {
   origin: allowedOrigins,
   credentials: true,
@@ -41,7 +56,7 @@ app.get('/health', async (_request, reply) => {
       status: 'healthy',
       db: 'up',
       timestamp: new Date().toISOString(),
-       version: '0.7.0',
+      version: '0.7.1',
     };
   } catch {
     return reply.code(503).send({
@@ -70,6 +85,9 @@ app.get('/api/info', async () => {
 });
 
 const start = async () => {
+  await resetConnections().catch((err) =>
+    app.log.warn({ err }, 'No se pudieron reiniciar las conexiones de jugadores'),
+  );
   try {
     await app.listen({ port: env.BACKEND_PORT, host: '0.0.0.0' });
   } catch (err) {

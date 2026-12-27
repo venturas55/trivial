@@ -10,7 +10,9 @@ import {
 import {
   handlePlayerDisconnected,
   moveTurn,
+  resolveExpired,
   rollTurn,
+  scheduleTurnCheck,
   sendActiveQuestionToUser,
   submitAnswer,
 } from '../modules/games/engine.js';
@@ -49,6 +51,10 @@ function errorPayload(err: unknown): { error: string; message: string } {
     return { error: err.code, message: err.message };
   }
   return { error: 'INTERNAL_ERROR', message: 'Error interno de sala' };
+}
+
+function notJoined(): GameError {
+  return new GameError('NOT_JOINED', 409, 'Aún no has entrado en la sala; espera un momento');
 }
 
 export function createRealtime(app: FastifyInstance): SocketIOServer {
@@ -92,7 +98,10 @@ export function createRealtime(app: FastifyInstance): SocketIOServer {
         const state = (await getGameState(code))!;
         ack?.({ ok: true, state });
         await broadcastGameState(io, code);
+        // Recupera temporizadores perdidos (reinicio) y turnos de jugadores ausentes.
+        await resolveExpired(io, code);
         await sendActiveQuestionToUser(io, code, user.id);
+        scheduleTurnCheck(io, code);
       } catch (err) {
         const payload = errorPayload(err);
         ack?.({ ok: false, ...payload });
@@ -101,8 +110,8 @@ export function createRealtime(app: FastifyInstance): SocketIOServer {
     });
 
     socket.on('game:roll', async (_payload: unknown, ack?: Ack) => {
-      if (!joinedCode) return;
       try {
+        if (!joinedCode) throw notJoined();
         await rollTurn(io, joinedCode, user.id);
         ack?.({ ok: true });
       } catch (err) {
@@ -113,8 +122,8 @@ export function createRealtime(app: FastifyInstance): SocketIOServer {
     });
 
     socket.on('game:move', async (payload: { position?: number }, ack?: Ack) => {
-      if (!joinedCode) return;
       try {
+        if (!joinedCode) throw notJoined();
         await moveTurn(io, joinedCode, user.id, Number(payload?.position));
         ack?.({ ok: true });
       } catch (err) {
@@ -127,8 +136,8 @@ export function createRealtime(app: FastifyInstance): SocketIOServer {
     socket.on(
       'game:answer',
       async (payload: { questionId?: string; optionIndex?: number }, ack?: Ack) => {
-        if (!joinedCode) return;
         try {
+          if (!joinedCode) throw notJoined();
           await submitAnswer(io, joinedCode, user.id, {
             questionId: payload?.questionId ?? '',
             optionIndex: Number(payload?.optionIndex),
@@ -151,7 +160,9 @@ export function createRealtime(app: FastifyInstance): SocketIOServer {
           )
         : false;
       if (!stillConnected) {
-        await handlePlayerDisconnected(io, joinedCode, user.id).catch(() => undefined);
+        await handlePlayerDisconnected(io, joinedCode, user.id).catch((err) =>
+          console.warn('[socket] desconexión:', err),
+        );
       }
     });
   });

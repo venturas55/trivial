@@ -17,6 +17,8 @@ export type ProviderQuery = {
   categories: string[];
   difficulty: Difficulty;
   limit: number;
+  /** Hashes ya usados en la partida; permite reutilizar preguntas guardadas en memoria. */
+  excludedHashes?: Set<string>;
 };
 
 export type QuestionProviderAdapter = {

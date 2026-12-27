@@ -115,7 +115,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Fallo o tiempo agotado: pasa turno.
 - **Fase final (confirmada):** al completar los quesitos, el jugador debe caer en la **casilla central** y responder una pregunta de cada categoría. Si falla, pasa el turno; en su siguiente turno continúa respondiendo solo las categorías pendientes en la central (no reinicia quesitos).
 - **Victoria:** primer jugador que completa todos los quesitos + acierto de una pregunta de cada categoría en la central.
-- Desconexión: `isConnected=false`; si el jugador desconectado debía tirar el dado o elegir casilla, el turno pasa al siguiente conectado; si se desconecta con pregunta activa, el temporizador sigue y al reconectar se le reenvía la pregunta.
+- Desconexión: `isConnected=false`; si el jugador desconectado debía tirar el dado o elegir casilla y no vuelve en 10 s, su tirada se descarta y el turno pasa al siguiente conectado en `TURN_ROLL`; si se desconecta con pregunta activa, el temporizador sigue y al reconectar se le reenvía la pregunta.
 
 ## 10. Funcionalidades implementadas
 - Fase 1: bootstrap (Fastify, Vite, Docker, health, `/api/info`).
@@ -172,6 +172,13 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - Modificación previa no relacionada detectada y conservada: `OPENTDB_BASE_URL` en `backend/src/config/env.ts`.
 - **Despliegue (2026-12-26):** VPS `152.228.133.198`, aplicación en `/opt/apps/trivial`, MariaDB healthy, migraciones aplicadas, backend healthy en `127.0.0.1:3000`, Nginx público responde en `https://trivial.guardiandelfaro.es`; release desplegado `78ea7a7`.
 - **Bloqueos:** Docker no está instalado en esta máquina local; falta validar en VPS una partida completa multi-cliente con el nuevo flujo; repo GitHub pendiente de creación (PAT sin permiso `repo`).
+
+- **Revisión del motor (2026-12-27, sin desplegar):**
+  - Corregido: bloqueo al desconectarse en `TURN_MOVE`; dobles toques (cola por partida); `questionsCorrect` se ponía a 0 al fallar; historial sin victorias; pregunta con plazo caducado tras reanudar; en la central, acertar conserva el turno.
+  - Corregido: CSP que bloqueaba avatares y dejaba en blanco `http://<IP>:3000`; límite de peticiones por IP real tras Nginx (`trustProxy`); `/health` en el Nginx de `frontend`; OpenTDB pide lotes de 20/5 y guarda los sobrantes.
+  - Cliente: reloj corregido con `serverTime`, borrador de configuración conservado, errores que se limpian, botones con límite de espera.
+  - Verificado con el código real sobre Socket.IO y Chromium, con BD y API de preguntas simuladas: partidas completas de 2, 4 y 6 jugadores. Falta validar con MariaDB, Google y APIs reales.
+  - Producción tiene `TRANSLATION_PROVIDER=none`: las preguntas salen en inglés hasta configurar DeepL o LibreTranslate.
 
 ## 16. Próximos pasos
 1. Desplegar y validar el listado de partidas y borrado de salas en el VPS.

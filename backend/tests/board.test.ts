@@ -19,46 +19,63 @@ describe('tablero circular', () => {
     const positions = new Set<number>();
     SPOKE_ENTRY_POSITIONS.forEach((entry, spoke) => {
       const path = reachableMoves(entry, 6).find((move) => move.position === CENTER_POSITION)!.path;
-      expect(path.slice(0, 2)).toEqual([37 + spoke * 2, 38 + spoke * 2]);
+      expect(path.slice(0, 2)).toEqual([43 + spoke * 2, 44 + spoke * 2]);
       path.slice(0, 5).forEach((position, index) => {
         positions.add(position);
-        expect(boardTileAt(position).categoryId).toBe(CATEGORY_IDS[(spoke + index) % CATEGORY_IDS.length]);
+        expect(boardTileAt(position).categoryId).toBe(CATEGORY_IDS[(spoke + index + 1) % CATEGORY_IDS.length]);
         expect(reachableMoves(position, 1).map((move) => move.position)).toContain(index ? path[index - 1] : entry);
       });
     });
     expect(positions.size).toBe(30);
   });
 
-  it('tiene 36 casillas en el anillo y conserva la posición central', () => {
-    expect(RING_TILES).toBe(36);
-    expect(CENTER_POSITION).toBe(36);
-    expect(buildBoard()).toHaveLength(36);
+  it('tiene 42 casillas en el anillo y la central a continuación', () => {
+    expect(RING_TILES).toBe(42);
+    expect(CENTER_POSITION).toBe(42);
+    expect(buildBoard()).toHaveLength(42);
   });
 
-  it('para 6 categorías reparte exactamente 3 casillas de quesito por categoría', () => {
-    const board = buildBoard(CATEGORY_IDS);
+  it('coloca los quesitos solo donde desembocan los pasillos, uno por categoría', () => {
+    const wedges = buildBoard().filter((tile) => tile.isWedge);
+    expect(wedges.map((tile) => tile.index)).toEqual(SPOKE_ENTRY_POSITIONS);
+    expect(wedges.map((tile) => tile.categoryId)).toEqual(CATEGORY_IDS);
+  });
+
+  it('reparte 12 casillas de vuelve a tirar y 4 de cada categoría, sin repetir contiguas', () => {
+    const board = buildBoard();
+    expect(board.filter((tile) => tile.isRollAgain)).toHaveLength(12);
     for (const id of CATEGORY_IDS) {
-      const wedges = board.filter((t) => t.isWedge && t.categoryId === id);
-      expect(wedges).toHaveLength(3);
-      expect(wedges.every((w) => w.categoryIndex === CATEGORY_IDS.indexOf(id))).toBe(true);
+      const plain = board.filter((t) => !t.isWedge && !t.isRollAgain && t.categoryId === id);
+      expect(plain).toHaveLength(4);
     }
-    expect(board[0].isWedge).toBe(false);
+    board.forEach((tile, index) => {
+      const next = board[(index + 1) % board.length];
+      expect(tile.isRollAgain ? 'roll' : tile.categoryId).not.toBe(
+        next.isRollAgain ? 'roll' : next.categoryId,
+      );
+    });
   });
 
-  it('funciona con cualquier número de categorías activas (2 a 6)', () => {
+  it('todas las categorías activas (2 a 6) tienen al menos un quesito', () => {
     for (let n = 2; n <= 6; n += 1) {
       const ids = CATEGORY_IDS.slice(0, n);
-      const board = buildBoard(ids);
-      for (const id of ids) {
-        expect(board.filter((t) => t.isWedge && t.categoryId === id)).toHaveLength(3);
-      }
+      const wedges = buildBoard(ids).filter((tile) => tile.isWedge);
+      expect(new Set(wedges.map((tile) => tile.categoryId)).size).toBe(n);
     }
+  });
+
+  it('desde la central un 6 lleva a los seis quesitos y un 1 a los seis pasillos', () => {
+    const six = reachableMoves(CENTER_POSITION, 6).map((move) => move.position);
+    expect(six.sort((a, b) => a - b)).toEqual(SPOKE_ENTRY_POSITIONS);
+    const one = reachableMoves(CENTER_POSITION, 1);
+    expect(one).toHaveLength(6);
+    expect(one.every((move) => move.tile.isSpoke)).toBe(true);
   });
 
   it('avanza en el anillo con módulo y resuelve casillas', () => {
-    expect(nextRingPosition(35, 1)).toBe(0);
-    expect(nextRingPosition(34, 6)).toBe(4);
-    expect(tileAt(36).categoryId).toBe(tileAt(0).categoryId);
+    expect(nextRingPosition(41, 1)).toBe(0);
+    expect(nextRingPosition(40, 6)).toBe(4);
+    expect(tileAt(42).categoryId).toBe(tileAt(0).categoryId);
   });
 
   it('gestiona máscaras de quesitos y fase final', () => {
@@ -70,8 +87,8 @@ describe('tablero circular', () => {
 
   it('ofrece destinos alternativos y radios alcanzables con el dado', () => {
     const options = reachableMoves(0, 1, CATEGORY_IDS);
-    expect(options.map((option) => option.position)).toEqual(expect.arrayContaining([1, 35, 37]));
-    expect(boardTileAt(37, CATEGORY_IDS).isSpoke).toBe(true);
+    expect(options.map((option) => option.position)).toEqual(expect.arrayContaining([1, 41, 43]));
+    expect(boardTileAt(43, CATEGORY_IDS).isSpoke).toBe(true);
     expect(boardTileAt(CENTER_POSITION, CATEGORY_IDS).isCenter).toBe(true);
   });
 });

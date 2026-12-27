@@ -10,7 +10,7 @@ import {
   allCategoriesMask,
   type CategoryId,
 } from '../questions/categories.js';
-import { reachableMoves } from './board.js';
+import { CENTER_POSITION, hasWedge, reachableMoves } from './board.js';
 import type { PublicAnswerResult, PublicTurnState } from './types.js';
 
 export { GameError } from './errors.js';
@@ -181,7 +181,9 @@ export function serializeGame(
                 position: option.position,
                 path: option.path,
                 category: option.tile.categoryId,
-                isWedge: option.tile.isWedge,
+                isWedge:
+                  option.tile.isWedge &&
+                  !hasWedge(activePlayer.wedgesMask, option.tile.categoryIndex),
                 isRollAgain: option.tile.isRollAgain,
                 isCenter: Boolean(option.tile.isCenter),
                   }))
@@ -292,6 +294,7 @@ export async function createGame(
           seatOrder: 0,
           color: PLAYER_COLORS[0],
           isHost: true,
+          boardPosition: CENTER_POSITION,
           finalPendingMask: allCategoriesMask(categories.length),
         },
       },
@@ -364,6 +367,7 @@ async function tryJoinGame(
       seatOrder,
       color: PLAYER_COLORS[seatOrder % PLAYER_COLORS.length],
       isHost: false,
+      boardPosition: CENTER_POSITION,
       finalPendingMask: allCategoriesMask(readCategories(game).length),
     },
   });

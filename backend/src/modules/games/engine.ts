@@ -6,7 +6,6 @@ import { CATEGORY_IDS } from '../questions/categories.js';
 import { getUsedHashes, selectQuestion } from '../questions/service.js';
 import {
   CENTER_POSITION,
-  boardTileAt,
   firstSetBit,
   hasWedge,
   reachableMoves,
@@ -210,10 +209,8 @@ async function applyResolution(
     }
   }
 
-  // En la central se sigue respondiendo hasta fallar; en el anillo repite la casilla especial.
-  const rollAgain =
-    !winner &&
-    (turn.isCenter ? isCorrect : boardTileAt(player.boardPosition, categories).isRollAgain);
+  // En la central se sigue respondiendo hasta fallar.
+  const rollAgain = !winner && turn.isCenter && isCorrect;
   const nextPlayerId = winner
     ? null
     : rollAgain
@@ -550,6 +547,10 @@ async function moveTurnLocked(
   ) {
     throw new GameError('CENTER_LOCKED', 403, 'Necesitas todos los quesitos para entrar en la central');
   }
+  if (option.tile.isRollAgain) {
+    await applyRollAgain(io, game, player, turn, option.position);
+    return;
+  }
   const isCenter = Boolean(option.tile.isCenter);
   const pendingIndex = firstSetBit(player.finalPendingMask & ((1 << categories.length) - 1));
   const categoryId =
@@ -569,6 +570,29 @@ async function moveTurnLocked(
     isCenter,
     isWedge,
   );
+}
+
+/** Casilla de vuelve a tirar: mueve la ficha y conserva el turno, sin pregunta. */
+async function applyRollAgain(
+  io: SocketIOServer,
+  game: Game,
+  player: GamePlayer,
+  turn: GameTurn,
+  boardPosition: number,
+): Promise<void> {
+  await prisma.$transaction([
+    prisma.gamePlayer.update({ where: { id: player.id }, data: { boardPosition } }),
+    prisma.gameTurn.update({
+      where: { id: turn.id },
+      data: { phase: 'RESOLVED', endedAt: new Date() },
+    }),
+    prisma.game.update({
+      where: { code: game.code },
+      data: { phase: 'TURN_ROLL', stateVersion: { increment: 1 } },
+    }),
+  ]);
+  setLastResult(game.code, null);
+  await broadcastGameState(io, game.code);
 }
 
 /** Responder a la pregunta activa (solo jugador en turno). */

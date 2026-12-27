@@ -5,6 +5,7 @@ import type {
   PrivateQuestionView,
 } from '../api';
 import { emitAnswer, emitMove, emitRoll } from '../realtime';
+import { CENTER_POSITION, destinationLetter, tileInfo, tileName } from '../board';
 import { Board } from './Board';
 
 type Props = {
@@ -86,9 +87,12 @@ export function ActiveGame({
   const moveOptions = state.currentTurn?.moveOptions ?? [];
 
   const atCenter =
-    activePlayer?.boardPosition === 36 &&
+    activePlayer?.boardPosition === CENTER_POSITION &&
     countBits(activePlayer.wedgesMask) >= state.config.targetWedges;
-  const rollLabel = atCenter ? 'Siguiente pregunta central' : 'Lanzar dado';
+  const rollsAgain =
+    activePlayer !== undefined &&
+    tileInfo(activePlayer.boardPosition, state.config.categories.length).kind === 'roll';
+  const rollLabel = atCenter ? 'Siguiente pregunta central' : rollsAgain ? 'Volver a tirar' : 'Lanzar dado';
   const rollingLabel = atCenter ? 'Buscando pregunta...' : 'Lanzando...';
 
   const handleRoll = async () => {
@@ -208,9 +212,9 @@ export function ActiveGame({
 
             {canMove && (
               <div className="move-card">
-                <h3>Has sacado {state.currentTurn?.diceValue}: elige casilla</h3>
+                <h3>Has sacado {state.currentTurn?.diceValue}: elige destino</h3>
                 <div className="move-options">
-                  {moveOptions.map((option) => (
+                  {moveOptions.map((option, index) => (
                     <button
                       className="move-option"
                       type="button"
@@ -218,15 +222,15 @@ export function ActiveGame({
                       disabled={moving}
                       onClick={() => handleMove(option.position)}
                     >
-                      <strong>{option.isCenter ? 'Casilla central' : `Casilla ${option.position + 1}`}</strong>
-                      {!option.isCenter && (
-                        <span className="move-category">
+                      <span className="move-letter">{destinationLetter(index)}</span>
+                      <span className="move-category">
+                        {!option.isCenter && !option.isRollAgain && (
                           <i style={{ background: categoryColor(state, option.category) }} />
-                          {categoryLabel(state, option.category)}
-                        </span>
-                      )}
-                      {option.isWedge && <em>Quesito</em>}
-                      {option.isRollAgain && <em>Vuelve a tirar</em>}
+                        )}
+                        <strong>{tileName(option.position, state.config.categories)}</strong>
+                      </span>
+                      {option.isWedge && <em>¡Quesito en juego!</em>}
+                      {option.isRollAgain && <em>Sin pregunta</em>}
                     </button>
                   ))}
                 </div>
@@ -259,8 +263,11 @@ export function ActiveGame({
                       {p.displayName} {p.isHost && <span className="crown">★</span>}
                     </strong>
                     <span className="muted small">
-                      {p.boardPosition === 36 ? 'Central' : `Casilla ${p.boardPosition + 1}`}
-                      {!p.isConnected && ' · Desconectado'} · Quesitos {wedges}/
+                      {tileName(p.boardPosition, state.config.categories)}
+                      {!p.isConnected && ' · Desconectado'}
+                    </span>
+                    <span className="muted small">
+                      Quesitos {wedges}/
                       {state.config.targetWedges}
                       {wedges === state.config.targetWedges && ` · Fase final ${state.config.targetWedges - pending}/${state.config.targetWedges}`}
                     </span>
@@ -352,9 +359,9 @@ export function ActiveGame({
             ) : canMove ? (
               <div className="roll-card move-card">
                 <h2>🎲 Has sacado {state.currentTurn?.diceValue}</h2>
-                <p className="muted">Elige destino aquí o toca una casilla amarilla del tablero:</p>
+                <p className="muted">Elige destino aquí o toca su letra en el tablero:</p>
                 <div className="move-options">
-                  {moveOptions.map((option) => (
+                  {moveOptions.map((option, index) => (
                     <button
                       className="move-option"
                       type="button"
@@ -362,25 +369,25 @@ export function ActiveGame({
                       disabled={moving}
                       onClick={() => handleMove(option.position)}
                     >
-                      <strong>{option.isCenter ? 'Casilla central' : `Casilla ${option.position + 1}`}</strong>
-                      {!option.isCenter && (
-                        <span className="move-category">
+                      <span className="move-letter">{destinationLetter(index)}</span>
+                      <span className="move-category">
+                        {!option.isCenter && !option.isRollAgain && (
                           <i style={{ background: categoryColor(state, option.category) }} />
-                          {categoryLabel(state, option.category)}
-                        </span>
-                      )}
-                      {option.isWedge && <em>Quesito</em>}
-                      {option.isRollAgain && <em>Vuelve a tirar</em>}
+                        )}
+                        <strong>{tileName(option.position, state.config.categories)}</strong>
+                      </span>
+                      {option.isWedge && <em>¡Quesito en juego!</em>}
+                      {option.isRollAgain && <em>Sin pregunta</em>}
                     </button>
                   ))}
                 </div>
               </div>
             ) : canRoll ? (
               <div className="roll-card">
-                <h2>¡Es tu turno!</h2>
+                <h2>{rollsAgain ? '¡Vuelve a tirar!' : '¡Es tu turno!'}</h2>
                 {feedback && (
                   <p>
-                    {feedback.result === 'CORRECT' ? '¡Correcto!' : 'Has fallado, pero repites tirada.'}
+                    {feedback.result === 'CORRECT' ? '¡Correcto!' : 'Has fallado.'}
                     {feedback.correctAnswer && ` Respuesta: ${feedback.correctAnswer}`}
                   </p>
                 )}

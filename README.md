@@ -10,7 +10,7 @@ Aplicación web multijugador inspirada en Trivial Pursuit (proyecto en desarroll
 
 El anfitrión empieza. En tu turno, pulsa **Lanzar dado** y elige una casilla disponible. El botón aparece solo para quien tiene el turno, con la partida activa y en fase de tirada.
 
-Los seis caminos al centro tienen cinco casillas cada uno. Para entrar en la central necesitas todos los quesitos y una tirada exacta. Tras tirar, busca los números en amarillo y elige el destino correspondiente en el panel.
+El tablero sigue la distribución clásica: todos salen de la central, y los seis pasillos (de cinco casillas) desembocan en las seis casillas de quesito, una por categoría. Las casillas con un dado permiten volver a tirar sin pregunta. Para volver a la central necesitas todos los quesitos y una tirada exacta. Tras tirar, toca una de las letras amarillas del tablero o elígela en el panel.
 
 ## Stack (v1)
 - Backend: Node.js + TypeScript + Fastify + Socket.IO
@@ -116,3 +116,11 @@ La configuración específica de producción está en `compose.vps.yaml`, la
 plantilla de Nginx en `infra/nginx/trivial.conf` y el procedimiento completo
 en `docs/despliegue-vps.md`. No se debe ejecutar hasta disponer del VPS, DNS y
 credenciales reales.
+
+
+# ANOTACIONES MIAS
+Para reiniciar frontend al subir cambios:
+    sudo docker compose -f compose.vps.yaml build
+    sudo docker compose -f compose.vps.yaml up -d
+Para reiniciar backend:
+    sudo docker compose --env-file .env -f compose.vps.yaml restart backend

@@ -4,8 +4,12 @@
 Partida realmente jugable: turnos, dado, movimiento, quesitos, fase final en la casilla central, preguntas en tiempo real con temporizador, tablero en pantalla grande y control móvil.
 
 ## Tablero (`backend/src/modules/games/board.ts`)
-- 36 casillas en el anillo (`0..35`) + casilla central (`36`).
-- 3 bandas de 12 casillas; en cada banda aparecen todas las categorías activas con **una casilla de quesito por categoría** (3 quesitos por categoría en total). La casilla de salida `0` nunca es de quesito.
+- Distribución clásica: 42 casillas en el anillo (`0..41`), central (`42`) y seis pasillos de cinco casillas (`43..72`).
+- El anillo son seis tramos de siete casillas: quesito (donde desemboca el pasillo), categoría, vuelve a tirar, categoría, categoría, vuelve a tirar, categoría. Total: 6 de quesito, 12 de vuelve a tirar y 24 de categoría (4 por categoría).
+- Todos los jugadores salen de la central. Con menos de seis categorías, algunas tienen más de una casilla de quesito.
+- Vuelve a tirar: mueve la ficha y conserva el turno, sin pregunta.
+- La regla está en `backend/src/modules/games/board.ts` y se replica en `frontend/src/board.ts`: hay que cambiarlas a la vez.
+- La migración `20261227180000_classic_board` traslada las fichas de las partidas ya empezadas.
 - Al completar todos los quesitos, el jugador debe alcanzar el centro con tirada exacta por uno de los seis caminos de cinco casillas y responde las categorías pendientes de `finalPendingMask`.
 - Fichas, colores, casillas de quesito y centros se renderizan en SVG (`frontend/src/components/Board.tsx`).
 

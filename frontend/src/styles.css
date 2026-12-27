@@ -383,11 +383,15 @@ select, input {
 .move-card { text-align: left; }
 .move-card h2 { text-align: center; }
 .move-card > p { text-align: center; }
-.move-options { display: grid; gap: 10px; margin-top: 14px; }
+.move-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.move-options .move-option { padding: 10px; font-size: 14px; }
+.move-category strong { line-height: 1.2; }
+.move-category i { flex: 0 0 auto; }
 .move-option {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 3px 12px;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 12px;
   width: 100%;
   padding: 12px 14px;
   border: 2px solid var(--line);
@@ -400,10 +404,22 @@ select, input {
 }
 .move-option:disabled { opacity: 0.6; cursor: wait; }
 .move-option:hover:not(:disabled) { border-color: var(--accent); background: #f7f2e8; }
-.move-category { display: inline-flex; align-items: center; gap: 6px; }
+.move-category { display: flex; align-items: center; gap: 8px; }
+.move-category:last-child { grid-row: 1 / span 2; }
 .move-category i { width: 12px; height: 12px; border-radius: 999px; }
-.move-option span { color: var(--muted); font-size: 13px; }
-.move-option em { grid-column: 1 / -1; color: var(--accent2); font-size: 12px; font-style: normal; font-weight: 700; }
+.move-letter {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #0b2733;
+  border-radius: 999px;
+  background: #ffd84d;
+  color: #0b2733;
+  font-weight: 900;
+}
+.move-option em { grid-column: 2; color: var(--accent2); font-size: 12px; font-style: normal; font-weight: 700; }
 @keyframes dice-roll {
   0% { transform: rotate(0deg) scale(1); }
   50% { transform: rotate(180deg) scale(1.25); }
@@ -426,6 +442,10 @@ select, input {
   .room-page.playing { padding: 8px; }
   .playing .room-header h1 { font-size: 20px; }
   .playing .room-header .btn { padding: 6px 12px; }
+  /* La categoría pasa a ser una franja lateral para que quepa su nombre. */
+  .move-options .move-option { position: relative; overflow: hidden; gap: 2px 8px; padding: 10px 8px 10px 14px; font-size: 13px; }
+  .move-letter { width: 28px; height: 28px; }
+  .move-category i { position: absolute; inset: 0 auto 0 0; width: 7px; height: auto; border-radius: 0; }
 }
 /* TV: textos legibles a distancia. */
 @media (min-width: 1600px) and (min-height: 900px) {

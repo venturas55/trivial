@@ -106,13 +106,13 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 
 ## 9. Mecánica de juego v1 (confirmada)
 - 2-6 jugadores, sala con código corto + QR, hasta 6 categorías activas (mín. 2).
-- Tablero circular tipo Trivial con 36 casillas en el anillo, seis radios de cinco casillas y casilla central (`36`; radios internos `37..66`); 3 bandas de 12 con **3 casillas de quesito por categoría activa** (simplificación frente a las 6 clásicas, documentada en `docs/fase-4-motor-y-preguntas.md`).
+- Tablero clásico (2026-12-27): anillo de 42 casillas (`0..41`), central `42` y pasillos `43..72`. Las 6 casillas de quesito están donde desembocan los pasillos; 12 de vuelve a tirar (sin pregunta) y 24 de categoría. Se sale de la central. Regla en `backend/src/modules/games/board.ts`, replicada en `frontend/src/board.ts`; la migración `20261227180000_classic_board` convierte las posiciones guardadas.
 - Turno: tirar dado -> mover a casilla válida -> pregunta de la categoría de la casilla.
-- Board.tsx (rediseñado el 2026-12-27) ocupa todo el alto de la pantalla; cada casilla muestra su número, las fichas avanzan casilla a casilla, los quesitos de cada jugador se ven en los seis sectores y los destinos se pueden pulsar.
-- Board.tsx comparte coordenadas para fichas y casillas. Centro 36, radios 37–66, numeración visible desde 1. Destinos amarillos según moveOptions. Se conservan los ID 37–48 y se añaden 49–66. La entrada automática se sustituye por llegada exacta. Actualizar frontend y backend juntos.
+- Board.tsx (rediseñado el 2026-12-27) ocupa todo el alto de la pantalla; sin números: los destinos se marcan con letras amarillas, las fichas avanzan casilla a casilla, los quesitos de cada jugador se ven en los seis sectores y los destinos se pueden pulsar.
+- Board.tsx comparte coordenadas para fichas y casillas. Destinos según moveOptions. A la central se llega con tirada exacta y todos los quesitos. Actualizar frontend y backend juntos.
 - Corrección local en ActiveGame. Resolver currentTurnPlayerId por players[].id y comparar su userId con la sesión. El anfitrión también responde. El resultado anterior puede llegar después de TURN_ROLL y debe permitir repetir tirada.
 - Acierto en casilla de quesito: gana el quesito de esa categoría si no lo tiene; pasa turno.
-- Turnos: el backend genera el dado, mantiene una fase `TURN_MOVE`, calcula las casillas alcanzables (anillo y seis radios) y valida la casilla elegida antes de generar la pregunta. Las casillas marcadas como “vuelve a tirar” conservan el turno tras responder.
+- Turnos: el backend genera el dado, mantiene una fase `TURN_MOVE`, calcula las casillas alcanzables (anillo y seis radios) y valida la casilla elegida antes de generar la pregunta. Las casillas marcadas como “vuelve a tirar” conservan el turno sin pregunta.
 - Fallo o tiempo agotado: pasa turno.
 - **Fase final (confirmada):** al completar los quesitos, el jugador debe caer en la **casilla central** y responder una pregunta de cada categoría. Si falla, pasa el turno; en su siguiente turno continúa respondiendo solo las categorías pendientes en la central (no reinicia quesitos).
 - **Victoria:** primer jugador que completa todos los quesitos + acierto de una pregunta de cada categoría en la central.

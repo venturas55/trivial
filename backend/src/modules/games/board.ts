@@ -1,52 +1,53 @@
 import { CATEGORIES, CATEGORY_IDS } from '../questions/categories.js';
 
-/** Posiciones 0..35 forman el anillo; después hay 6 radios de 5 casillas y la central. */
-export const RING_TILES = 36;
+/**
+ * Tablero clásico: anillo 0..41, casilla central 42 y seis pasillos de cinco casillas (43..72).
+ * El anillo son seis tramos de siete casillas; el primero de cada tramo está donde
+ * desemboca un pasillo y es la casilla de quesito. frontend/src/board.ts replica esta regla.
+ */
 export const SPOKE_COUNT = 6;
 export const SPOKE_LENGTH = 5;
+export const SECTION_LENGTH = 7;
+export const RING_TILES = SPOKE_COUNT * SECTION_LENGTH;
 export const CENTER_POSITION = RING_TILES;
 export const SPOKE_BASE = CENTER_POSITION + 1;
 export const SPOKE_END = SPOKE_BASE + SPOKE_COUNT * SPOKE_LENGTH;
-const BAND_SIZE = 12;
-export const SPOKE_ENTRY_POSITIONS = [0, 6, 12, 18, 24, 30];
+export const SPOKE_ENTRY_POSITIONS = Array.from(
+  { length: SPOKE_COUNT },
+  (_, spoke) => spoke * SECTION_LENGTH,
+);
+
+/**
+ * Categoría de cada casilla del tramo, contando desde la del pasillo; null = vuelve a tirar.
+ * Con seis categorías, cada una aparece una vez como quesito y cuatro en el resto del anillo,
+ * y nunca hay dos casillas contiguas iguales.
+ */
+const SECTION_PATTERN = [0, 3, null, 5, 4, null, 2] as const;
 
 export type BoardTile = {
   index: number;
+  /** -1 en las casillas sin categoría (central y vuelve a tirar). */
   categoryIndex: number;
   categoryId: string;
   isWedge: boolean;
   isRollAgain: boolean;
-  band: number;
   isSpoke?: boolean;
   isCenter?: boolean;
 };
 
-/**
- * Tablero circular de 36 casillas dividido en 3 bandas de 12.
- * En cada banda aparecen todas las categorías activas y exactamente una
- * casilla de quesito por categoría (3 quesitos por categoría en total).
- * La casilla 0 (salida) nunca es de quesito.
- */
 export function buildBoard(categoryIds: string[] = [...CATEGORY_IDS]): BoardTile[] {
-  const n = Math.max(2, Math.min(CATEGORIES.length, categoryIds.length));
-  const tiles: BoardTile[] = [];
-
-  for (let index = 0; index < RING_TILES; index += 1) {
-    const band = Math.floor(index / BAND_SIZE);
-    const offset = index % BAND_SIZE;
-    const categoryIndex = (index + band) % n;
-    const isWedge = offset >= 4 && offset < 4 + n;
-    tiles.push({
+  return Array.from({ length: RING_TILES }, (_, index) => {
+    const section = Math.floor(index / SECTION_LENGTH);
+    const step = SECTION_PATTERN[index % SECTION_LENGTH];
+    const categoryIndex = step === null ? -1 : (section + step) % categoryIds.length;
+    return {
       index,
       categoryIndex,
-      categoryId: categoryIds[categoryIndex],
-      isWedge,
-      isRollAgain: index % 6 === 3,
-      band,
-    });
-  }
-
-  return tiles;
+      categoryId: categoryIds[Math.max(0, categoryIndex)],
+      isWedge: step === 0,
+      isRollAgain: step === null,
+    };
+  });
 }
 
 export type MoveOption = {
@@ -56,7 +57,6 @@ export type MoveOption = {
 };
 
 export function spokePosition(spoke: number, distance: number): number {
-  // Preserve the first two saved positions of each spoke (37..48).
   if (distance <= 2) return SPOKE_BASE + spoke * 2 + distance - 1;
   return SPOKE_BASE + 2 * SPOKE_COUNT + (distance - 3) * SPOKE_COUNT + spoke;
 }
@@ -78,20 +78,18 @@ export function boardTileAt(position: number, categoryIds: string[] = [...CATEGO
       categoryId: categoryIds[0],
       isWedge: false,
       isRollAgain: false,
-      band: -1,
       isCenter: true,
     };
   }
   const spoke = spokeFromPosition(position);
   if (spoke) {
-    const categoryIndex = (spoke.spoke + spoke.distance - 1) % categoryIds.length;
+    const categoryIndex = (spoke.spoke + spoke.distance) % categoryIds.length;
     return {
       index: position,
       categoryIndex,
       categoryId: categoryIds[categoryIndex],
       isWedge: false,
       isRollAgain: false,
-      band: -1,
       isSpoke: true,
     };
   }
@@ -99,7 +97,9 @@ export function boardTileAt(position: number, categoryIds: string[] = [...CATEGO
 }
 
 function neighbors(position: number): number[] {
-  if (position === CENTER_POSITION) return [];
+  if (position === CENTER_POSITION) {
+    return Array.from({ length: SPOKE_COUNT }, (_, spoke) => spokePosition(spoke, SPOKE_LENGTH));
+  }
   const spoke = spokeFromPosition(position);
   if (spoke) {
     if (spoke.distance < SPOKE_LENGTH) {
@@ -132,6 +132,8 @@ export function reachableMoves(
   for (let step = 0; step < steps; step += 1) {
     const nextPaths: Path[] = [];
     for (const path of paths) {
+      // La central se alcanza con tirada exacta: solo se sale de ella al empezar a mover.
+      if (path.length > 1 && path[path.length - 1] === CENTER_POSITION) continue;
       for (const next of neighbors(path[path.length - 1])) {
         if (path.length > 1 && next === path[path.length - 2]) continue;
         nextPaths.push([...path, next]);

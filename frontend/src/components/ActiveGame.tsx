@@ -139,8 +139,15 @@ export function ActiveGame({
   return (
     <div className={`active-game ${isHost ? 'tv-view' : 'mobile-view'}`}>
       <div className="active-main">
-        <Board state={state} compact={!isHost} />
+        <Board
+          state={state}
+          meUserId={meUserId}
+          compact={!isHost}
+          onSelect={canMove && !moving ? handleMove : undefined}
+        />
+      </div>
 
+      <aside className="active-side">
         {isHost && (
           <div className="tv-status panel">
             <div className="tv-status-row">
@@ -154,7 +161,7 @@ export function ActiveGame({
               <span className="pill">{PHASE_LABEL[state.phase] ?? state.phase}</span>
             </div>
 
-            {deadline && state.status === 'ACTIVE' && state.currentTurn?.question && (
+            {deadline && state.status === 'ACTIVE' && state.currentTurn?.question && !(isMyTurn && question) && (
               <div className="timer-block">
                 <div className="timer-head">
                   <span>
@@ -201,7 +208,7 @@ export function ActiveGame({
 
             {canMove && (
               <div className="move-card">
-                <h3>Elige tu casilla</h3>
+                <h3>Has sacado {state.currentTurn?.diceValue}: elige casilla</h3>
                 <div className="move-options">
                   {moveOptions.map((option) => (
                     <button
@@ -211,11 +218,15 @@ export function ActiveGame({
                       disabled={moving}
                       onClick={() => handleMove(option.position)}
                     >
-                      <strong>Casilla {option.position + 1}</strong>
-                      <span>{categoryLabel(state, option.category)}</span>
+                      <strong>{option.isCenter ? 'Casilla central' : `Casilla ${option.position + 1}`}</strong>
+                      {!option.isCenter && (
+                        <span className="move-category">
+                          <i style={{ background: categoryColor(state, option.category) }} />
+                          {categoryLabel(state, option.category)}
+                        </span>
+                      )}
                       {option.isWedge && <em>Quesito</em>}
                       {option.isRollAgain && <em>Vuelve a tirar</em>}
-                      {option.isCenter && <em>Central</em>}
                     </button>
                   ))}
                 </div>
@@ -227,9 +238,7 @@ export function ActiveGame({
             )}
           </div>
         )}
-      </div>
 
-      <aside className="active-side">
         <section className="panel">
           <h2>Jugadores</h2>
           <div className="player-list">
@@ -250,9 +259,10 @@ export function ActiveGame({
                       {p.displayName} {p.isHost && <span className="crown">★</span>}
                     </strong>
                     <span className="muted small">
-                      {p.isConnected ? 'En línea' : 'Desconectado'} · Quesitos {wedges}/
+                      {p.boardPosition === 36 ? 'Central' : `Casilla ${p.boardPosition + 1}`}
+                      {!p.isConnected && ' · Desconectado'} · Quesitos {wedges}/
                       {state.config.targetWedges}
-                      {wedges === state.config.targetWedges && ` · Central: ${state.config.targetWedges - pending} acertadas`}
+                      {wedges === state.config.targetWedges && ` · Fase final ${state.config.targetWedges - pending}/${state.config.targetWedges}`}
                     </span>
                   </div>
                   {state.currentTurnPlayerId === p.id && state.status === 'ACTIVE' && (
@@ -342,7 +352,7 @@ export function ActiveGame({
             ) : canMove ? (
               <div className="roll-card move-card">
                 <h2>🎲 Has sacado {state.currentTurn?.diceValue}</h2>
-                <p className="muted">Elige una casilla a la que avanzar:</p>
+                <p className="muted">Elige destino aquí o toca una casilla amarilla del tablero:</p>
                 <div className="move-options">
                   {moveOptions.map((option) => (
                     <button
@@ -352,11 +362,15 @@ export function ActiveGame({
                       disabled={moving}
                       onClick={() => handleMove(option.position)}
                     >
-                      <strong>Casilla {option.position + 1}</strong>
-                      <span>{categoryLabel(state, option.category)}</span>
+                      <strong>{option.isCenter ? 'Casilla central' : `Casilla ${option.position + 1}`}</strong>
+                      {!option.isCenter && (
+                        <span className="move-category">
+                          <i style={{ background: categoryColor(state, option.category) }} />
+                          {categoryLabel(state, option.category)}
+                        </span>
+                      )}
                       {option.isWedge && <em>Quesito</em>}
                       {option.isRollAgain && <em>Vuelve a tirar</em>}
-                      {option.isCenter && <em>Central</em>}
                     </button>
                   ))}
                 </div>

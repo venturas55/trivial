@@ -285,29 +285,50 @@ select, input {
 /* Fase 4: tablero, preguntas y temporizador */
 .active-game {
   display: grid;
-  grid-template-columns: minmax(340px, 1.35fr) minmax(300px, 0.85fr);
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 27vw, 460px);
   gap: 16px;
   align-items: start;
 }
-.active-main { display: flex; flex-direction: column; gap: 14px; }
-.active-side { display: flex; flex-direction: column; gap: 14px; }
+.active-main { min-width: 0; }
+.active-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .active-side .question-panel { order: -1; }
-.board-wrap {
-  background: rgba(255,255,255,0.65);
-  border: 1px solid rgba(255,255,255,0.9);
-  border-radius: 22px;
-  padding: 12px;
-  box-shadow: var(--shadow);
+
+/* Durante la partida el tablero ocupa todo el alto disponible de la pantalla. */
+.room-page.playing { padding: 12px 16px; overflow: visible; }
+.playing .room-shell { width: 100%; max-width: 1900px; }
+.playing .room-header { padding: 8px 18px; margin-bottom: 12px; border-radius: 16px; }
+.playing .room-header .eyebrow { display: none; }
+.playing .room-header h1 { font-size: 26px; }
+.playing .tv-view .active-main { position: sticky; top: 12px; }
+.board-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.board-svg {
+  display: block;
+  width: min(100%, calc(100vh - 128px));
+  height: auto;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 14px 28px rgba(31, 42, 46, 0.28));
+  user-select: none;
 }
-.board-svg { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; }
-.board-caption { text-align: center; font-weight: 700; overflow-wrap: anywhere; }
-.board-token-text { fill: #fff; font-size: 15px; font-weight: 800; }
+.board-token { transition: transform 0.2s ease-in-out; pointer-events: none; }
+.board-token-halo { animation: token-halo 1.3s ease-in-out infinite; }
+.board-svg.is-zoomed { border-radius: 18px; }
+.board-destination > path { animation: destination 1.1s ease-in-out infinite; }
+.board-destination.is-clickable { cursor: pointer; }
+.board-destination:focus-visible { outline: none; }
+.board-destination.is-clickable:hover > path { stroke: #fff; }
+.board-destination:focus-visible path { stroke: #fff; }
+.board-zoom { margin: 0; }
+@keyframes token-halo { 50% { transform: scale(1.22); opacity: 0.55; } }
+@keyframes destination { 50% { stroke-width: 3; } }
+@media (prefers-reduced-motion: reduce) {
+  .board-token { transition: none; }
+  .board-token-halo, .board-destination > path { animation: none; }
+}
 .board-legend {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px 14px;
-  margin-top: 8px;
+  gap: 6px 14px;
   font-size: 12px;
   font-weight: 700;
 }
@@ -379,6 +400,8 @@ select, input {
 }
 .move-option:disabled { opacity: 0.6; cursor: wait; }
 .move-option:hover:not(:disabled) { border-color: var(--accent); background: #f7f2e8; }
+.move-category { display: inline-flex; align-items: center; gap: 6px; }
+.move-category i { width: 12px; height: 12px; border-radius: 999px; }
 .move-option span { color: var(--muted); font-size: 13px; }
 .move-option em { grid-column: 1 / -1; color: var(--accent2); font-size: 12px; font-style: normal; font-weight: 700; }
 @keyframes dice-roll {
@@ -392,10 +415,23 @@ select, input {
   /* En el móvil, el dado y la pregunta van antes que el tablero: no hay que buscarlos. */
   .mobile-view .active-side { display: contents; }
   .mobile-view .question-panel { order: -1; }
-  .board-svg { max-width: 460px; }
+  .playing .tv-view .active-main { position: static; }
+  .board-svg { width: min(100%, 760px); }
 }
 @media (max-width: 720px) {
   .active-game { gap: 12px; }
   .question-panel { padding: 16px; }
 }
-
+@media (max-width: 720px) {
+  .room-page.playing { padding: 8px; }
+  .playing .room-header h1 { font-size: 20px; }
+  .playing .room-header .btn { padding: 6px 12px; }
+}
+/* TV: textos legibles a distancia. */
+@media (min-width: 1600px) and (min-height: 900px) {
+  .tv-view .panel h2, .tv-view .move-card h3 { font-size: 22px; }
+  .tv-view .tv-status-row strong { font-size: 24px; }
+  .tv-view .player-info strong, .tv-view .option-btn { font-size: 19px; }
+  .tv-view .player-info .small, .tv-view .result-banner { font-size: 16px; }
+  .tv-view .question-prompt { font-size: 26px; }
+}

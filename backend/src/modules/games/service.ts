@@ -309,6 +309,21 @@ export async function joinGame(
   userId: string,
   io?: SocketIOServer,
 ): Promise<PublicGameState> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await tryJoinGame(code, userId, io);
+    } catch (err) {
+      // P2002: dos jugadores han escaneado el QR a la vez y chocan por el mismo asiento.
+      if ((err as { code?: string }).code !== 'P2002' || attempt >= 8) throw err;
+    }
+  }
+}
+
+async function tryJoinGame(
+  code: string,
+  userId: string,
+  io?: SocketIOServer,
+): Promise<PublicGameState> {
   const normalized = code.toUpperCase();
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new GameError('USER_NOT_FOUND', 404, 'Usuario no encontrado');

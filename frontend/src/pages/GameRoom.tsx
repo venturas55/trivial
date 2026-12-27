@@ -232,7 +232,7 @@ export function GameRoom({ mode }: Props) {
   }
 
   return (
-    <main className={`page room-page ${mode === 'host' ? 'host-mode' : 'play-mode'}`}>
+    <main className={`page room-page ${mode === 'host' ? 'host-mode' : 'play-mode'} ${state.status === 'LOBBY' ? '' : 'playing'}`}>
       <div className="room-shell">
         <header className="room-header">
           <div>

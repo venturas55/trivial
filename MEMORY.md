@@ -108,6 +108,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - 2-6 jugadores, sala con código corto + QR, hasta 6 categorías activas (mín. 2).
 - Tablero circular tipo Trivial con 36 casillas en el anillo, seis radios de cinco casillas y casilla central (`36`; radios internos `37..66`); 3 bandas de 12 con **3 casillas de quesito por categoría activa** (simplificación frente a las 6 clásicas, documentada en `docs/fase-4-motor-y-preguntas.md`).
 - Turno: tirar dado -> mover a casilla válida -> pregunta de la categoría de la casilla.
+- Board.tsx (rediseñado el 2026-12-27) ocupa todo el alto de la pantalla; cada casilla muestra su número, las fichas avanzan casilla a casilla, los quesitos de cada jugador se ven en los seis sectores y los destinos se pueden pulsar.
 - Board.tsx comparte coordenadas para fichas y casillas. Centro 36, radios 37–66, numeración visible desde 1. Destinos amarillos según moveOptions. Se conservan los ID 37–48 y se añaden 49–66. La entrada automática se sustituye por llegada exacta. Actualizar frontend y backend juntos.
 - Corrección local en ActiveGame. Resolver currentTurnPlayerId por players[].id y comparar su userId con la sesión. El anfitrión también responde. El resultado anterior puede llegar después de TURN_ROLL y debe permitir repetir tirada.
 - Acierto en casilla de quesito: gana el quesito de esa categoría si no lo tiene; pasa turno.
@@ -176,6 +177,7 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
 - **Revisión del motor (2026-12-27, sin desplegar):**
   - Corregido: bloqueo al desconectarse en `TURN_MOVE`; dobles toques (cola por partida); `questionsCorrect` se ponía a 0 al fallar; historial sin victorias; pregunta con plazo caducado tras reanudar; en la central, acertar conserva el turno.
   - Corregido: CSP que bloqueaba avatares y dejaba en blanco `http://<IP>:3000`; límite de peticiones por IP real tras Nginx (`trustProxy`); `/health` en el Nginx de `frontend`; OpenTDB pide lotes de 20/5 y guarda los sobrantes.
+  - Entrada simultánea por QR: `joinGame` reintenta si dos jugadores chocan por el mismo asiento.
   - Cliente: reloj corregido con `serverTime`, borrador de configuración conservado, errores que se limpian, botones con límite de espera.
   - Verificado con el código real sobre Socket.IO y Chromium, con BD y API de preguntas simuladas: partidas completas de 2, 4 y 6 jugadores. Falta validar con MariaDB, Google y APIs reales.
   - Producción tiene `TRANSLATION_PROVIDER=none`: las preguntas salen en inglés hasta configurar DeepL o LibreTranslate.

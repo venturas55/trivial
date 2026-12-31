@@ -28,7 +28,7 @@ Partida realmente jugable: turnos, dado, movimiento, quesitos, fase final en la 
 - Proveedor v1: **The Trivia API** (`/v2/questions`), con filtro real por `categories` y `difficulties`, `limit<=50`, solo `text_choice` de 4 opciones.
 - Mapeo de las 10 categorías del proveedor a las 6 canónicas (`CANONICAL_TO_PROVIDER` y `PROVIDER_CATEGORY_MAP`).
 - Dedupe por partida: `normalizedHash` (SHA-256 de prompt + respuesta correcta normalizados) e `providerQuestionId`, consultando `QuestionUsed` antes de elegir; reintentosRelajando dificultad/categoría si no hay resultados.
-- **Traducción al momento** (`translator.ts`): `TRANSLATION_PROVIDER=none|libretranslate|deepl`, objetivo `TRANSLATION_TARGET_LANG=es`, caché persistente en `QuestionTranslation` por `(provider, normalizedHash, targetLang)` y fallback a inglés si el proveedor falla.
+- **Traducción al momento** (`translator.ts`): `TRANSLATION_PROVIDER=none|libretranslate|deepl|lara`, objetivo `TRANSLATION_TARGET_LANG=es`, caché persistente en `QuestionTranslation` por `(provider, normalizedHash, targetLang)` y fallback a inglés si el proveedor falla.
 - Open Trivia DB se implementa en la Fase 5; este documento conserva el alcance de la Fase 4.
 
 ## Migración

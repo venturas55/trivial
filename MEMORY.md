@@ -13,7 +13,7 @@
   - Ruta `/host/:code`: pantalla principal para TV/monitor (tablero).
   - Ruta `/play/:code`: vista móvil (control del jugador).
 - **Auth:** Google OAuth 2.0 / OpenID Connect, validación de ID token en backend, sesión server-side con cookie httpOnly y token hasheado (SHA-256).
-- **Traducción de preguntas (v1 objetivo):** servicio en backend con caché en DB; proveedor configurable (`TRANSLATION_PROVIDER=none|libretranslate|deepl`), fallback a texto original en inglés.
+- **Traducción de preguntas (v1 objetivo):** servicio en backend con caché en DB; proveedor configurable (`TRANSLATION_PROVIDER=none|libretranslate|deepl|lara`), fallback a texto original en inglés.
 - **Infra:** Docker + Docker Compose, Nginx reverse proxy, Certbot, VPS Ubuntu.
 - **Pruebas:** Vitest (backend), verificaciones de build/typecheck y smoke local; E2E en fases posteriores.
 
@@ -183,6 +183,8 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
   - Producción tiene `TRANSLATION_PROVIDER=none`: las preguntas salen en inglés hasta configurar DeepL o LibreTranslate.
 
 - 2026-12-31. Retirados los POST de dado y movimiento sin uso en el cliente. Ambos usan Socket.IO (`game:roll` y `game:move`).
+
+- Lara Translate disponible en backend. La caché distingue traductor y opciones ordenadas. Las entradas antiguas se ignoran para evitar desajustes al barajar respuestas.
 
 ## 16. Próximos pasos
 1. Desplegar y validar el listado de partidas y borrado de salas en el VPS.

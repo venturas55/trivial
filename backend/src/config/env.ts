@@ -21,14 +21,21 @@ const envSchema = z
       .default('http://localhost:3000/api/auth/google/callback'),
     GOOGLE_OAUTH_ENABLED: z.enum(['true', 'false']).default('false'),
 
-    TRANSLATION_PROVIDER: z.enum(['none', 'libretranslate', 'deepl']).default('none'),
+    TRANSLATION_PROVIDER: z.enum(['none', 'libretranslate', 'deepl', 'lara']).default('none'),
     TRANSLATION_TARGET_LANG: z.string().default('es'),
     LIBRETRANSLATE_URL: z.string().default('http://localhost:5000'),
     TRANSLATION_API_KEY: z.string().default(''),
+    LARA_ACCESS_KEY_ID: z.string().trim().default(''),
+    LARA_ACCESS_KEY_SECRET: z.string().trim().default(''),
     OPENTDB_BASE_URL: z.string().default('https://opentdb.com'),
     FRONTEND_DIST_DIR: z.string().default('../frontend/dist'),
   })
   .superRefine((value, ctx) => {
+    if (value.TRANSLATION_PROVIDER === 'lara') {
+      for (const key of ['LARA_ACCESS_KEY_ID', 'LARA_ACCESS_KEY_SECRET'] as const) {
+        if (!value[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'Requerida por Lara' });
+      }
+    }
     if (value.NODE_ENV !== 'production') return;
     if (value.SESSION_SECRET === 'change-me-in-production' || value.SESSION_SECRET.length < 32) {
       ctx.addIssue({

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { AccessKey, Translator } from '@translated/lara';
 import type { QuestionProvider } from '@prisma/client';
 import { env } from '../../config/env.js';
 import { prisma } from '../../db/prisma.js';
@@ -60,6 +62,23 @@ async function callDeepL(texts: string[], targetLang: string): Promise<string[]>
   return translated;
 }
 
+let lara: Translator | undefined;
+
+async function callLara(texts: string[], targetLang: string): Promise<string[]> {
+  lara ??= new Translator(new AccessKey(env.LARA_ACCESS_KEY_ID, env.LARA_ACCESS_KEY_SECRET), {
+    connectionTimeoutMs: 12_000,
+  });
+  const target = targetLang === 'es' ? 'es-ES' : targetLang;
+  const { translation } = await lara.translate(texts, 'en-US', target);
+  if (!Array.isArray(translation) || translation.length !== texts.length ||
+      translation.some((text) => typeof text !== 'string' || !text.trim())) {
+    throw new Error('Traducción incompleta');
+  }
+  return translation.map((text) => text.trim());
+}
+
+const translators = { deepl: callDeepL, libretranslate: callLibreTranslate, lara: callLara };
+
 /**
  * Traduce prompt + opciones al vuelo con caché persistente por
  * (proveedor, hash normalizado, idioma destino). Si falla, devuelve el original.
@@ -76,11 +95,18 @@ export async function translateQuestion(
   };
   if (env.TRANSLATION_PROVIDER === 'none') return original;
 
+  // Guardar en orden estable y restaurar el orden del turno al leer.
+  const sortedOptions = [...question.options].sort();
+  const restoreOrder = (options: string[]) =>
+    question.options.map((option) => options[sortedOptions.indexOf(option)]);
+  const normalizedHash = createHash('sha256')
+    .update(JSON.stringify([env.TRANSLATION_PROVIDER, question.normalizedHash, sortedOptions]))
+    .digest('hex');
   const cached = await prisma.questionTranslation.findUnique({
     where: {
       provider_normalizedHash_targetLang: {
         provider: question.provider as QuestionProvider,
-        normalizedHash: question.normalizedHash,
+        normalizedHash,
         targetLang,
       },
     },
@@ -90,7 +116,7 @@ export async function translateQuestion(
     if (Array.isArray(options) && options.length === question.options.length) {
       return {
         prompt: cached.translatedPrompt,
-        options: options.map((v) => String(v)),
+        options: restoreOrder(options.map(String)),
         language: targetLang,
         translated: true,
       };
@@ -98,11 +124,8 @@ export async function translateQuestion(
   }
 
   try {
-    const texts = [question.prompt, ...question.options];
-    const translated =
-      env.TRANSLATION_PROVIDER === 'deepl'
-        ? await callDeepL(texts, targetLang)
-        : await callLibreTranslate(texts, targetLang);
+    const texts = [question.prompt, ...sortedOptions];
+    const translated = await translators[env.TRANSLATION_PROVIDER](texts, targetLang);
 
     const prompt = translated[0];
     const options = translated.slice(1);
@@ -110,14 +133,14 @@ export async function translateQuestion(
       where: {
         provider_normalizedHash_targetLang: {
           provider: question.provider as QuestionProvider,
-          normalizedHash: question.normalizedHash,
+          normalizedHash,
           targetLang,
         },
       },
       create: {
         provider: question.provider,
         providerQuestionId: question.providerQuestionId,
-        normalizedHash: question.normalizedHash,
+        normalizedHash,
         targetLang,
         translatedPrompt: prompt,
         translatedOptionsJson: options,
@@ -128,11 +151,11 @@ export async function translateQuestion(
       },
     });
 
-    return { prompt, options, language: targetLang, translated: true };
+    return { prompt, options: restoreOrder(options), language: targetLang, translated: true };
   } catch (err) {
     console.warn(
       `[translation] fallback a inglés (${env.TRANSLATION_PROVIDER}): ${
-        err instanceof Error ? err.message : 'error'
+        env.TRANSLATION_PROVIDER !== 'lara' && err instanceof Error ? err.message : 'error'
       }`,
     );
     return original;

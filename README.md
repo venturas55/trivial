@@ -95,9 +95,10 @@ La validación del ID token se realiza en backend (emisor, audiencia, firma y ca
 - Proveedor activo en Fase 4: **The Trivia API** (sin clave, filtrado por categoría y dificultad, dedupe por partida).
 - Open Trivia DB: integrado en Fase 5 con token de sesión, `encode=url3986`, cola de una petición cada cinco segundos y manejo de `response_code`/backoff.
 - Traducción al momento en backend con caché en BD y fallback a inglés:
-  - `TRANSLATION_PROVIDER=none|libretranslate|deepl`
+  - `TRANSLATION_PROVIDER=none|libretranslate|deepl|lara`
   - `TRANSLATION_TARGET_LANG=es`
   - `LIBRETRANSLATE_URL` (self-hosted) y `TRANSLATION_API_KEY` (opcional en LibreTranslate, obligatoria en DeepL).
+  - Para Lara, genera credenciales en [Lara Translate](https://developers.laratranslate.com/docs/getting-started). Configura `TRANSLATION_PROVIDER=lara`, `LARA_ACCESS_KEY_ID` y `LARA_ACCESS_KEY_SECRET` en el `.env` del servidor. Recrea el backend con `docker compose up -d --build backend`.
 
 Ver `docs/fase-4-motor-y-preguntas.md` para reglas del motor y tablero.
 

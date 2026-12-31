@@ -125,3 +125,5 @@ Para reiniciar frontend al subir cambios:
     sudo docker compose -f compose.vps.yaml up -d
 Para reiniciar backend:
     sudo docker compose --env-file .env -f compose.vps.yaml restart backend
+Acceder a DDBB de docker:
+    sudo docker compose -f compose.vps.yaml exec database mariadb -u root -p

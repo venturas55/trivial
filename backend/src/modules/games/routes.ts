@@ -3,7 +3,7 @@ import type { Server as SocketIOServer } from 'socket.io';
 import { z } from 'zod';
 import { prisma } from '../../db/prisma.js';
 import { requireAuth } from '../auth/guard.js';
-import { handleHostAction, moveTurn, rollTurn, submitAnswer } from './engine.js';
+import { handleHostAction, submitAnswer } from './engine.js';
 import {
   GameError,
   createGame,
@@ -160,19 +160,6 @@ export async function gameRoutes(
   );
 
   app.post<{ Params: CodeParams }>(
-    '/api/games/:code/roll',
-    { preHandler: requireAuth },
-    async (request, reply) => {
-      try {
-        await rollTurn(io, request.params.code, request.user!.id);
-        return (await getGameState(request.params.code)) ?? {};
-      } catch (err) {
-        return sendError(reply, err);
-      }
-    },
-  );
-
-  app.post<{ Params: CodeParams }>(
     '/api/games/:code/answer',
     { preHandler: requireAuth },
     async (request, reply) => {
@@ -182,21 +169,6 @@ export async function gameRoutes(
       if (!parsed.success) return reply.code(400).send({ error: 'VALIDATION_ERROR' });
       try {
         await submitAnswer(io, request.params.code, request.user!.id, parsed.data);
-        return (await getGameState(request.params.code)) ?? {};
-      } catch (err) {
-        return sendError(reply, err);
-      }
-    },
-  );
-
-  app.post<{ Params: CodeParams }>(
-    '/api/games/:code/move',
-    { preHandler: requireAuth },
-    async (request, reply) => {
-      const parsed = z.object({ position: z.number().int().min(0) }).safeParse(request.body);
-      if (!parsed.success) return reply.code(400).send({ error: 'VALIDATION_ERROR' });
-      try {
-        await moveTurn(io, request.params.code, request.user!.id, parsed.data.position);
         return (await getGameState(request.params.code)) ?? {};
       } catch (err) {
         return sendError(reply, err);

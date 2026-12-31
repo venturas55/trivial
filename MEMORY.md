@@ -182,6 +182,8 @@ Mapeo: The Trivia API casi directo; OpenTDB agrupa sus 24 categorías en estas 6
   - Verificado con el código real sobre Socket.IO y Chromium, con BD y API de preguntas simuladas: partidas completas de 2, 4 y 6 jugadores. Falta validar con MariaDB, Google y APIs reales.
   - Producción tiene `TRANSLATION_PROVIDER=none`: las preguntas salen en inglés hasta configurar DeepL o LibreTranslate.
 
+- 2026-12-31. Retirados los POST de dado y movimiento sin uso en el cliente. Ambos usan Socket.IO (`game:roll` y `game:move`).
+
 ## 16. Próximos pasos
 1. Desplegar y validar el listado de partidas y borrado de salas en el VPS.
 2. Validar desde móvil login Google, retorno al QR y partida completa con elección de movimiento.
